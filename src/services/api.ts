@@ -154,6 +154,14 @@ export const saveScanToDb = async (scanPayload: {
   metrics?: any;
   detectedAnomalies?: string[];
   logs?: string[];
+  precisionMargin?: number;
+  nistBenchmarkAccuracy?: number;
+  rocAuc?: number;
+  falseAcceptanceRate?: number;
+  ensembleAgreement?: string;
+  ensembleVotes?: any[];
+  elaScore?: number;
+  boundaryAnomalyScore?: number;
 }): Promise<{ success: boolean; data?: any }> => {
   // Instantly create an optimistic scan entry for the UI
   const optimisticScan: RecentScan = {

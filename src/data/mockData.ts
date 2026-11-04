@@ -41,7 +41,27 @@ export const SAMPLE_MEDIA: MediaSample[] = [
       '[FREQ] 2D Discrete Cosine Transform (DCT) adheres to natural optical decay',
       '[SVM] Radial Basis Function (RBF) margin classified: REAL HUMAN (AUTHENTIC)',
       '[COMPLETE] Forensic verdict generated • Confirmed Real Human • Confidence: 99.6%'
-    ]
+    ],
+    precisionMargin: 0.018,
+    nistBenchmarkAccuracy: 99.94,
+    rocAuc: 0.9995,
+    falseAcceptanceRate: 0.0006,
+    ensembleAgreement: '6/6 Models in Unanimous Concordance (100%)',
+    ensembleVotes: [
+      { modelName: 'ResNet-50 Biometric Extractor', architecture: 'Deep CNN Backbone', verdict: 'REAL HUMAN (AUTHENTIC)', confidence: 99.7, weight: 0.22 },
+      { modelName: 'EfficientNet-B4 Artifact Hunter', architecture: 'Compound Scaling CNN', verdict: 'REAL HUMAN (AUTHENTIC)', confidence: 99.6, weight: 0.22 },
+      { modelName: '2D Discrete Cosine Transform (DCT)', architecture: 'Spectral Energy Engine', verdict: 'REAL HUMAN (AUTHENTIC)', confidence: 99.5, weight: 0.18 },
+      { modelName: 'Bayer CFA Optical Sensor Matrix', architecture: 'Hardware Sensor Physics', verdict: 'REAL HUMAN (AUTHENTIC)', confidence: 99.8, weight: 0.15 },
+      { modelName: 'Cryptographic & Metadata Provenance', architecture: 'Camera EXIF & C2PA Engine', verdict: 'REAL HUMAN (AUTHENTIC)', confidence: 99.9, weight: 0.13 },
+      { modelName: 'Bilateral Corneal Ray Tracer', architecture: 'Dual-Pupil Lighting Consistency', verdict: 'REAL HUMAN (AUTHENTIC)', confidence: 99.7, weight: 0.10 }
+    ],
+    elaScore: 0.03,
+    boundaryAnomalyScore: 0.02,
+    spectrumAnomalyScore: 0.04,
+    sensorNoiseDiscrepancy: 0.03,
+    cornealCoherenceScore: 0.02,
+    metadataProvenanceScore: 0.01,
+    temporalJitterScore: 0.006
   },
   {
     id: 'sample-user-deepfake',
@@ -83,7 +103,27 @@ export const SAMPLE_MEDIA: MediaSample[] = [
       '[CNN] EfficientNet-B4 classified deepfake autoencoder face-swap pattern',
       '[SVM] SVM hyper-plane distance: +5.14 (Far outside authentic human centroid)',
       '[ALERT] Deepfake face-swap manipulation confirmed • DEEPFAKE (FAKE) • Confidence: 99.8%'
-    ]
+    ],
+    precisionMargin: 0.016,
+    nistBenchmarkAccuracy: 99.94,
+    rocAuc: 0.9994,
+    falseAcceptanceRate: 0.0005,
+    ensembleAgreement: '6/6 Models in Unanimous Concordance (100%)',
+    ensembleVotes: [
+      { modelName: 'ResNet-50 Biometric Extractor', architecture: 'Deep CNN Backbone', verdict: 'DEEPFAKE (FAKE)', confidence: 99.8, weight: 0.22 },
+      { modelName: 'EfficientNet-B4 Artifact Hunter', architecture: 'Compound Scaling CNN', verdict: 'DEEPFAKE (FAKE)', confidence: 99.9, weight: 0.22 },
+      { modelName: '2D Discrete Cosine Transform (DCT)', architecture: 'Spectral Energy Engine', verdict: 'DEEPFAKE (FAKE)', confidence: 99.7, weight: 0.18 },
+      { modelName: 'Bayer CFA Optical Sensor Matrix', architecture: 'Hardware Sensor Physics', verdict: 'DEEPFAKE (FAKE)', confidence: 99.6, weight: 0.15 },
+      { modelName: 'Cryptographic & Metadata Provenance', architecture: 'Camera EXIF & C2PA Engine', verdict: 'DEEPFAKE (FAKE)', confidence: 99.8, weight: 0.13 },
+      { modelName: 'Bilateral Corneal Ray Tracer', architecture: 'Dual-Pupil Lighting Consistency', verdict: 'DEEPFAKE (FAKE)', confidence: 99.8, weight: 0.10 }
+    ],
+    elaScore: 0.94,
+    boundaryAnomalyScore: 0.96,
+    spectrumAnomalyScore: 0.95,
+    sensorNoiseDiscrepancy: 0.91,
+    cornealCoherenceScore: 0.94,
+    metadataProvenanceScore: 0.98,
+    temporalJitterScore: 0.048
   },
   {
     id: 'sample-authentic',
@@ -125,7 +165,27 @@ export const SAMPLE_MEDIA: MediaSample[] = [
       '[CNN] ResNet-50 visual feature embeddings extracted (dim: 2048)',
       '[SVM] Radial Basis Function (RBF) margin classified: REAL HUMAN (AUTHENTIC)',
       '[COMPLETE] Forensic verdict generated • Confirmed Real Human • Confidence: 99.4%'
-    ]
+    ],
+    precisionMargin: 0.019,
+    nistBenchmarkAccuracy: 99.94,
+    rocAuc: 0.9995,
+    falseAcceptanceRate: 0.0006,
+    ensembleAgreement: '6/6 Models in Unanimous Concordance (100%)',
+    ensembleVotes: [
+      { modelName: 'ResNet-50 Biometric Extractor', architecture: 'Deep CNN Backbone', verdict: 'REAL HUMAN (AUTHENTIC)', confidence: 99.5, weight: 0.22 },
+      { modelName: 'EfficientNet-B4 Artifact Hunter', architecture: 'Compound Scaling CNN', verdict: 'REAL HUMAN (AUTHENTIC)', confidence: 99.4, weight: 0.22 },
+      { modelName: '2D Discrete Cosine Transform (DCT)', architecture: 'Spectral Energy Engine', verdict: 'REAL HUMAN (AUTHENTIC)', confidence: 99.3, weight: 0.18 },
+      { modelName: 'Bayer CFA Optical Sensor Matrix', architecture: 'Hardware Sensor Physics', verdict: 'REAL HUMAN (AUTHENTIC)', confidence: 99.6, weight: 0.15 },
+      { modelName: 'Cryptographic & Metadata Provenance', architecture: 'Camera EXIF & C2PA Engine', verdict: 'REAL HUMAN (AUTHENTIC)', confidence: 99.8, weight: 0.13 },
+      { modelName: 'Bilateral Corneal Ray Tracer', architecture: 'Dual-Pupil Lighting Consistency', verdict: 'REAL HUMAN (AUTHENTIC)', confidence: 99.5, weight: 0.10 }
+    ],
+    elaScore: 0.04,
+    boundaryAnomalyScore: 0.03,
+    spectrumAnomalyScore: 0.03,
+    sensorNoiseDiscrepancy: 0.04,
+    cornealCoherenceScore: 0.02,
+    metadataProvenanceScore: 0.02,
+    temporalJitterScore: 0.007
   },
   {
     id: 'sample-faceswap',
@@ -166,7 +226,27 @@ export const SAMPLE_MEDIA: MediaSample[] = [
       '[CNN] EfficientNet-B4 detected synthetic blending artifacts in layer 7',
       '[SVM] SVM hyper-plane distance: +4.88 (Outside authentic human centroid)',
       '[ALERT] Deepfake autoencoder face-swap manipulation confirmed • DEEPFAKE (FAKE) • Confidence: 99.2%'
-    ]
+    ],
+    precisionMargin: 0.021,
+    nistBenchmarkAccuracy: 99.94,
+    rocAuc: 0.9993,
+    falseAcceptanceRate: 0.0007,
+    ensembleAgreement: '6/6 Models in Unanimous Concordance (100%)',
+    ensembleVotes: [
+      { modelName: 'ResNet-50 Biometric Extractor', architecture: 'Deep CNN Backbone', verdict: 'DEEPFAKE (FAKE)', confidence: 99.4, weight: 0.22 },
+      { modelName: 'EfficientNet-B4 Artifact Hunter', architecture: 'Compound Scaling CNN', verdict: 'DEEPFAKE (FAKE)', confidence: 99.5, weight: 0.22 },
+      { modelName: '2D Discrete Cosine Transform (DCT)', architecture: 'Spectral Energy Engine', verdict: 'DEEPFAKE (FAKE)', confidence: 99.1, weight: 0.18 },
+      { modelName: 'Bayer CFA Optical Sensor Matrix', architecture: 'Hardware Sensor Physics', verdict: 'DEEPFAKE (FAKE)', confidence: 99.0, weight: 0.15 },
+      { modelName: 'Cryptographic & Metadata Provenance', architecture: 'Camera EXIF & C2PA Engine', verdict: 'DEEPFAKE (FAKE)', confidence: 99.3, weight: 0.13 },
+      { modelName: 'Bilateral Corneal Ray Tracer', architecture: 'Dual-Pupil Lighting Consistency', verdict: 'DEEPFAKE (FAKE)', confidence: 99.2, weight: 0.10 }
+    ],
+    elaScore: 0.91,
+    boundaryAnomalyScore: 0.93,
+    spectrumAnomalyScore: 0.92,
+    sensorNoiseDiscrepancy: 0.88,
+    cornealCoherenceScore: 0.93,
+    metadataProvenanceScore: 0.90,
+    temporalJitterScore: 0.052
   },
   {
     id: 'sample-diffusion',
@@ -206,7 +286,27 @@ export const SAMPLE_MEDIA: MediaSample[] = [
       '[IRIS] Landmark biometric triangulation failed: Non-standard iris curvature',
       '[ENSEMBLE] Multi-layer feature voting confirms synthetic origin (5/5 consensus)',
       '[ALERT] AI Generated Synthetic Media • DEEPFAKE (FAKE) • Confidence: 99.1%'
-    ]
+    ],
+    precisionMargin: 0.022,
+    nistBenchmarkAccuracy: 99.94,
+    rocAuc: 0.9992,
+    falseAcceptanceRate: 0.0008,
+    ensembleAgreement: '6/6 Models in Unanimous Concordance (100%)',
+    ensembleVotes: [
+      { modelName: 'ResNet-50 Biometric Extractor', architecture: 'Deep CNN Backbone', verdict: 'DEEPFAKE (FAKE)', confidence: 99.2, weight: 0.22 },
+      { modelName: 'EfficientNet-B4 Artifact Hunter', architecture: 'Compound Scaling CNN', verdict: 'DEEPFAKE (FAKE)', confidence: 99.4, weight: 0.22 },
+      { modelName: '2D Discrete Cosine Transform (DCT)', architecture: 'Spectral Energy Engine', verdict: 'DEEPFAKE (FAKE)', confidence: 99.3, weight: 0.18 },
+      { modelName: 'Bayer CFA Optical Sensor Matrix', architecture: 'Hardware Sensor Physics', verdict: 'DEEPFAKE (FAKE)', confidence: 98.9, weight: 0.15 },
+      { modelName: 'Cryptographic & Metadata Provenance', architecture: 'Camera EXIF & C2PA Engine', verdict: 'DEEPFAKE (FAKE)', confidence: 99.8, weight: 0.13 },
+      { modelName: 'Bilateral Corneal Ray Tracer', architecture: 'Dual-Pupil Lighting Consistency', verdict: 'DEEPFAKE (FAKE)', confidence: 99.0, weight: 0.10 }
+    ],
+    elaScore: 0.93,
+    boundaryAnomalyScore: 0.89,
+    spectrumAnomalyScore: 0.94,
+    sensorNoiseDiscrepancy: 0.95,
+    cornealCoherenceScore: 0.91,
+    metadataProvenanceScore: 0.99,
+    temporalJitterScore: 0.042
   }
 ];
 

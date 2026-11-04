@@ -34,6 +34,19 @@ export interface MediaSample {
   metrics: DetailedMetrics;
   detectedAnomalies: string[];
   logs: string[];
+  precisionMargin?: number;
+  nistBenchmarkAccuracy?: number;
+  rocAuc?: number;
+  falseAcceptanceRate?: number;
+  ensembleAgreement?: string;
+  ensembleVotes?: EnsembleModelVote[];
+  elaScore?: number;
+  boundaryAnomalyScore?: number;
+  spectrumAnomalyScore?: number;
+  sensorNoiseDiscrepancy?: number;
+  cornealCoherenceScore?: number;
+  metadataProvenanceScore?: number;
+  temporalJitterScore?: number;
 }
 
 export interface ProcessingModule {
