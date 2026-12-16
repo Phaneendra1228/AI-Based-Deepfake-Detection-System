@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { SAMPLE_MEDIA } from '../../data/mockData';
 import type { MediaSample } from '../../types';
-import { analyzeMediaFile } from '../../utils/forensicAnalyzer';
+import { analyzeMediaFile, analyzeLiveWebcamFrame, type LiveWebcamFrameAnalysis } from '../../utils/forensicAnalyzer';
 import { saveScanToDb } from '../../services/api';
 import { TerminalLog } from './TerminalLog';
 import { SignalMonitor } from './SignalMonitor';
@@ -23,7 +23,13 @@ import {
   VolumeX,
   Maximize2,
   Minimize2,
-  Award
+  Award,
+  Camera,
+  VideoOff,
+  RefreshCw,
+  Aperture,
+  Radio,
+  AlertCircle
 } from 'lucide-react';
 import { sounds } from '../../utils/soundEffects';
 
@@ -104,6 +110,20 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
   const scanIntervalRef = useRef<number | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
 
+  // Live Web Camera Forensic Detection State & Refs
+  const [isWebcamActive, setIsWebcamActive] = useState<boolean>(false);
+  const [isWebcamStarting, setIsWebcamStarting] = useState<boolean>(false);
+  const [webcamError, setWebcamError] = useState<string | null>(null);
+  const [webcamFacingMode, setWebcamFacingMode] = useState<'user' | 'environment'>('user');
+  const [isMirrored, setIsMirrored] = useState<boolean>(true);
+  const [isLiveAutoScan, setIsLiveAutoScan] = useState<boolean>(true);
+  const [liveWebcamVerdict, setLiveWebcamVerdict] = useState<LiveWebcamFrameAnalysis | null>(null);
+  const webcamVideoRef = useRef<HTMLVideoElement>(null);
+  const webcamStreamRef = useRef<MediaStream | null>(null);
+  const webcamCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const liveScanIntervalRef = useRef<number | null>(null);
+  const prevFrameDataRef = useRef<Uint8ClampedArray | null>(null);
+
   // Multi-Format Orientation & Aspect Ratio State (Supports 9:16 Portrait, 3:4, 16:9 Landscape)
   const [mediaOrientation, setMediaOrientation] = useState<'portrait' | 'landscape' | 'square'>('landscape');
   const [mediaDimensions, setMediaDimensions] = useState<{ width: number; height: number } | null>(null);
@@ -120,6 +140,188 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
     } else {
       setMediaOrientation('square');
     }
+  };
+
+  const stopWebcam = () => {
+    if (liveScanIntervalRef.current) {
+      window.clearInterval(liveScanIntervalRef.current);
+      liveScanIntervalRef.current = null;
+    }
+    if (webcamStreamRef.current) {
+      webcamStreamRef.current.getTracks().forEach((track) => track.stop());
+      webcamStreamRef.current = null;
+    }
+    if (webcamVideoRef.current) {
+      webcamVideoRef.current.srcObject = null;
+    }
+    prevFrameDataRef.current = null;
+    setIsWebcamActive(false);
+    setIsWebcamStarting(false);
+    setLiveWebcamVerdict(null);
+  };
+
+  const startWebcam = async (facingOverride?: 'user' | 'environment') => {
+    if (isScanning) return;
+    const targetFacing = facingOverride ?? webcamFacingMode;
+
+    setWebcamError(null);
+    setIsWebcamStarting(true);
+
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setIsWebcamStarting(false);
+      setWebcamError('Web Camera API is unavailable in this browser or requires a secure HTTPS / localhost origin.');
+      return;
+    }
+
+    try {
+      // Stop any prior stream before acquiring a new one
+      if (webcamStreamRef.current) {
+        webcamStreamRef.current.getTracks().forEach((t) => t.stop());
+      }
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: targetFacing },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+        audio: false,
+      });
+
+      webcamStreamRef.current = stream;
+      setWebcamFacingMode(targetFacing);
+      setIsMirrored(targetFacing === 'user');
+      setIsWebcamActive(true);
+      setIsWebcamStarting(false);
+      setHasScanned(false);
+      setScanProgress(100);
+      setActiveStageIndex(FORENSIC_STAGES.length);
+      setCompletedModules(['face', 'features', 'pixel', 'pattern', 'classification']);
+      prevFrameDataRef.current = null;
+      sounds.playScan();
+
+      setActiveLogs([
+        `[WEBCAM] WebRTC optical camera stream initialized (${targetFacing === 'user' ? 'Front User Camera' : 'Rear Camera'})`,
+        `[CALIBRATION] 6-Vector Real-Time Biometric Engine active • Mode: ${accuracyProfile.toUpperCase()}`,
+        `[LIVE] Streaming 2D DCT spectral harmonics, PRNU sensor noise, and corneal ray-tracing...`,
+        `[TIP] Click "Capture & Deep Forensic Audit" at any moment to save a certified snapshot report.`,
+      ]);
+    } catch (err: any) {
+      setIsWebcamStarting(false);
+      setIsWebcamActive(false);
+      const msg = err?.name === 'NotAllowedError'
+        ? 'Camera access was denied. Please allow camera permission in your browser address bar and try again.'
+        : err?.name === 'NotFoundError'
+        ? 'No web camera device was detected on this machine.'
+        : `Unable to start web camera (${err?.message || 'Unknown error'}).`;
+      setWebcamError(msg);
+    }
+  };
+
+  const switchWebcamCamera = () => {
+    const nextFacing = webcamFacingMode === 'user' ? 'environment' : 'user';
+    startWebcam(nextFacing);
+  };
+
+  // Attach active MediaStream whenever the <video> element mounts
+  useEffect(() => {
+    if (isWebcamActive && webcamVideoRef.current && webcamStreamRef.current) {
+      webcamVideoRef.current.srcObject = webcamStreamRef.current;
+      webcamVideoRef.current.play().catch(() => {
+        // Autoplay might settle on loadedmetadata
+      });
+    }
+  }, [isWebcamActive]);
+
+  // Clean up webcam stream on unmount
+  useEffect(() => {
+    return () => {
+      if (liveScanIntervalRef.current) window.clearInterval(liveScanIntervalRef.current);
+      if (webcamStreamRef.current) {
+        webcamStreamRef.current.getTracks().forEach((t) => t.stop());
+      }
+    };
+  }, []);
+
+  // Continuous Real-Time Frame Analysis Loop while Webcam is Active
+  useEffect(() => {
+    if (!isWebcamActive || !isLiveAutoScan) {
+      if (liveScanIntervalRef.current) {
+        window.clearInterval(liveScanIntervalRef.current);
+        liveScanIntervalRef.current = null;
+      }
+      return;
+    }
+
+    const intervalId = window.setInterval(() => {
+      const video = webcamVideoRef.current;
+      if (!video || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) return;
+
+      if (!webcamCanvasRef.current) {
+        webcamCanvasRef.current = document.createElement('canvas');
+      }
+      const canvas = webcamCanvasRef.current;
+      const sampleW = 320;
+      const sampleH = Math.max(180, Math.round((video.videoHeight / video.videoWidth) * sampleW));
+      if (canvas.width !== sampleW || canvas.height !== sampleH) {
+        canvas.width = sampleW;
+        canvas.height = sampleH;
+      }
+
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return;
+
+      ctx.drawImage(video, 0, 0, sampleW, sampleH);
+      const liveAnalysis = analyzeLiveWebcamFrame(
+        ctx,
+        sampleW,
+        sampleH,
+        prevFrameDataRef.current,
+        detectionMode,
+        accuracyProfile
+      );
+
+      prevFrameDataRef.current = liveAnalysis.frameData;
+      setLiveWebcamVerdict(liveAnalysis);
+      setActiveLogs((prev) => [...prev.slice(-24), liveAnalysis.summaryLog]);
+    }, 850);
+
+    liveScanIntervalRef.current = intervalId;
+    return () => {
+      window.clearInterval(intervalId);
+      liveScanIntervalRef.current = null;
+    };
+  }, [isWebcamActive, isLiveAutoScan, detectionMode, accuracyProfile]);
+
+  const captureWebcamFrameAndScan = () => {
+    const video = webcamVideoRef.current;
+    if (!video || video.readyState < 2 || video.videoWidth === 0) {
+      setWebcamError('Camera feed is still initializing. Please wait a moment before capturing.');
+      return;
+    }
+
+    const captureWidth = Math.min(video.videoWidth, 1280);
+    const captureHeight = Math.round((video.videoHeight / video.videoWidth) * captureWidth);
+    const captureCanvas = document.createElement('canvas');
+    captureCanvas.width = captureWidth;
+    captureCanvas.height = captureHeight;
+    const ctx = captureCanvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.drawImage(video, 0, 0, captureWidth, captureHeight);
+    sounds.playComplete();
+
+    captureCanvas.toBlob(
+      async (blob) => {
+        if (!blob) return;
+        const filename = `live_camera_capture_${Date.now()}.jpg`;
+        const capturedFile = new File([blob], filename, { type: 'image/jpeg' });
+        stopWebcam();
+        await handleCustomFile(capturedFile, 'webcam');
+      },
+      'image/jpeg',
+      0.92
+    );
   };
 
   const toggleVideoPlayback = () => {
@@ -244,6 +446,8 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
 
   const handleSelectPreset = (sample: MediaSample) => {
     if (isScanning) return;
+    if (isWebcamActive) stopWebcam();
+    setWebcamError(null);
     runSimulation(sample);
   };
 
@@ -254,11 +458,14 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
 
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       const file = e.dataTransfer.files[0];
+      if (isWebcamActive) stopWebcam();
       handleCustomFile(file);
     }
   };
 
-  const handleCustomFile = async (file: File) => {
+  const handleCustomFile = async (file: File, source: 'upload' | 'webcam' = 'upload') => {
+    if (isWebcamActive) stopWebcam();
+    setWebcamError(null);
     const isVideo = file.type.includes('video') || file.name.endsWith('.mp4') || file.name.endsWith('.mov') || file.name.endsWith('.webm') || file.name.endsWith('.mkv');
     const previewUrl = URL.createObjectURL(file);
 
@@ -266,7 +473,7 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
     setMediaDimensions(null);
 
     // Run real multi-vector forensic analysis engine (DQT inspection, SHA256, boundary variance, DCT, PRNU, Corneal highlights, metadata)
-    const analysis = await analyzeMediaFile(file, detectionMode, accuracyProfile);
+    const analysis = await analyzeMediaFile(file, detectionMode, accuracyProfile, source);
 
     const customSample: MediaSample = {
       id: `custom-${Date.now()}`,
@@ -521,7 +728,9 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
               }`}>
                 
                 {/* Ambient Blurred Backdrop Layer for Portrait / Letterbox Framing */}
-                {selectedSample.type === 'video' ? (
+                {isWebcamActive ? (
+                  <div className="absolute inset-0 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 pointer-events-none" />
+                ) : selectedSample.type === 'video' ? (
                   <video
                     src={selectedSample.previewUrl}
                     autoPlay
@@ -538,8 +747,22 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
                   />
                 )}
 
-                {/* Primary Foreground Media (Preserves Full Portrait & Landscape Dimensions without cropping) */}
-                {selectedSample.type === 'video' ? (
+                {/* Primary Foreground Media (Live Webcam OR Selected Image/Video) */}
+                {isWebcamActive ? (
+                  <video
+                    ref={webcamVideoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    onLoadedMetadata={(e) => {
+                      const v = e.currentTarget;
+                      handleMediaMetadata(v.videoWidth, v.videoHeight);
+                    }}
+                    className={`relative z-10 max-h-[520px] max-w-full rounded-lg shadow-2xl transition-all duration-300 ${
+                      fitMode === 'cover' ? 'w-full h-full object-cover' : 'w-auto h-auto object-contain'
+                    } ${isMirrored ? '-scale-x-100' : ''}`}
+                  />
+                ) : selectedSample.type === 'video' ? (
                   <video
                     ref={videoRef}
                     src={selectedSample.previewUrl}
@@ -584,8 +807,65 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
                 {/* Scanline texture drift overlay */}
                 <div className="absolute inset-0 pointer-events-none hologram-scan opacity-40 z-10" />
 
+                {/* Live Webcam Biometric Face Reticle & Real-Time Verdict Overlay */}
+                {isWebcamActive && (
+                  <>
+                    {/* Live Facial Landmark Tracking Reticle */}
+                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-15">
+                      <div className={`relative border rounded-2xl transition-colors duration-300 ${
+                        liveWebcamVerdict?.isDeepfake
+                          ? 'border-rose-400/70'
+                          : 'border-emerald-400/60'
+                      } ${
+                        mediaOrientation === 'portrait'
+                          ? 'w-48 h-64 sm:w-56 sm:h-72'
+                          : 'w-52 h-60 sm:w-60 sm:h-68'
+                      }`}>
+                        <div className={`absolute -top-1.5 -left-1.5 w-4 h-4 border-t-2 border-l-2 ${liveWebcamVerdict?.isDeepfake ? 'border-rose-400' : 'border-emerald-400'}`} />
+                        <div className={`absolute -top-1.5 -right-1.5 w-4 h-4 border-t-2 border-r-2 ${liveWebcamVerdict?.isDeepfake ? 'border-rose-400' : 'border-emerald-400'}`} />
+                        <div className={`absolute -bottom-1.5 -left-1.5 w-4 h-4 border-b-2 border-l-2 ${liveWebcamVerdict?.isDeepfake ? 'border-rose-400' : 'border-emerald-400'}`} />
+                        <div className={`absolute -bottom-1.5 -right-1.5 w-4 h-4 border-b-2 border-r-2 ${liveWebcamVerdict?.isDeepfake ? 'border-rose-400' : 'border-emerald-400'}`} />
+                        <div className="absolute -top-6 left-0 px-2 py-0.5 rounded bg-slate-950/85 text-[10px] font-mono font-bold text-cyan-300 border border-cyan-400/30 whitespace-nowrap">
+                          ALIGN FACE INSIDE BIOMETRIC FRAME
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Live Real-Time Verdict Pill at Bottom */}
+                    <div className="absolute bottom-3 inset-x-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-25">
+                      {liveWebcamVerdict ? (
+                        <div className={`px-3 py-1.5 rounded-xl border backdrop-blur-md shadow-lg flex items-center gap-2 text-xs font-mono font-bold ${
+                          liveWebcamVerdict.isDeepfake
+                            ? 'bg-rose-950/90 border-rose-400/70 text-rose-100'
+                            : 'bg-emerald-950/90 border-emerald-400/70 text-emerald-100'
+                        }`}>
+                          {liveWebcamVerdict.isDeepfake ? (
+                            <ShieldAlert className="w-4 h-4 text-rose-300 shrink-0" />
+                          ) : (
+                            <ShieldCheck className="w-4 h-4 text-emerald-300 shrink-0" />
+                          )}
+                          <span>{liveWebcamVerdict.result}</span>
+                          <span className="text-white/80">•</span>
+                          <span className="text-white">{liveWebcamVerdict.confidence}%</span>
+                        </div>
+                      ) : (
+                        <div className="px-3 py-1.5 rounded-xl bg-slate-900/90 border border-cyan-400/40 text-cyan-300 text-xs font-mono font-bold backdrop-blur-md flex items-center gap-2">
+                          <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
+                          <span>CALIBRATING LIVE CAMERA STREAM...</span>
+                        </div>
+                      )}
+
+                      {liveWebcamVerdict && (
+                        <div className="px-2.5 py-1 rounded-lg bg-slate-900/90 border border-white/20 text-[10px] font-mono text-slate-200 backdrop-blur-md">
+                          DCT: <strong className="text-cyan-300">{liveWebcamVerdict.latticeScore.toFixed(2)}</strong> • JITTER: <strong className="text-cyan-300">{liveWebcamVerdict.temporalJitter.toFixed(3)}px</strong>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+
                 {/* Visual HUD Elements when SCANNING */}
-                {isScanning && (
+                {isScanning && !isWebcamActive && (
                   <>
                     {/* Animated Laser Scanning Beam */}
                     <div className="absolute inset-x-0 h-1.5 bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_20px_#22d3ee] animate-laser-sweep pointer-events-none z-20" />
@@ -669,7 +949,7 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
                 )}
 
                 {/* Visual Stamp when SCAN FINISHED */}
-                {!isScanning && hasScanned && (
+                {!isScanning && hasScanned && !isWebcamActive && (
                   <div className="absolute inset-0 flex items-center justify-center p-4 pointer-events-none bg-slate-950/25 backdrop-blur-[2px] z-20">
                     <div
                       className={`px-5 py-3 rounded-2xl border-2 flex items-center gap-3 shadow-2xl backdrop-blur-xl ${
@@ -702,11 +982,22 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
                 {/* Tag Overlay & Aspect Controls in Corners */}
                 <div className="absolute top-3 left-3 flex items-center gap-2 z-25">
                   <div className="px-2.5 py-1 rounded-lg bg-slate-900/90 text-[10px] font-mono font-bold text-white border border-white/20 shadow-sm backdrop-blur-md flex items-center gap-1.5">
-                    <span>{selectedSample.type.toUpperCase()}</span>
-                    <span>•</span>
-                    <span className={mediaOrientation === 'portrait' ? 'text-amber-400' : 'text-cyan-400'}>
-                      {mediaOrientation === 'portrait' ? 'PORTRAIT 9:16' : 'LANDSCAPE 16:9'}
-                    </span>
+                    {isWebcamActive ? (
+                      <>
+                        <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+                        <span className="text-rose-300">LIVE WEBCAM</span>
+                        <span>•</span>
+                        <span className="text-emerald-300">{isLiveAutoScan ? 'AUTO-SCAN ON' : 'PAUSED'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>{selectedSample.type.toUpperCase()}</span>
+                        <span>•</span>
+                        <span className={mediaOrientation === 'portrait' ? 'text-amber-400' : 'text-cyan-400'}>
+                          {mediaOrientation === 'portrait' ? 'PORTRAIT 9:16' : 'LANDSCAPE 16:9'}
+                        </span>
+                      </>
+                    )}
                     {mediaDimensions && (
                       <>
                         <span className="text-slate-400">|</span>
@@ -716,27 +1007,61 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
                   </div>
                 </div>
 
-                {/* Viewport Action Controls (Fit/Fill & Video Playback) */}
+                {/* Viewport Action Controls (Webcam Controls, Fit/Fill & Video Playback) */}
                 <div className="absolute top-3 right-3 flex items-center gap-1.5 z-25">
-                  {selectedSample.type === 'video' && (
+                  {isWebcamActive ? (
                     <>
                       <button
                         type="button"
-                        onClick={toggleVideoPlayback}
-                        className="p-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-white/20 text-white shadow-sm backdrop-blur-md transition-colors cursor-pointer"
-                        title={isVideoPlaying ? 'Pause Video' : 'Play Video'}
+                        onClick={() => setIsLiveAutoScan((v) => !v)}
+                        className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[10px] font-mono shadow-sm backdrop-blur-md transition-colors cursor-pointer ${
+                          isLiveAutoScan
+                            ? 'bg-emerald-950/90 border-emerald-400/50 text-emerald-300'
+                            : 'bg-slate-900/90 border-white/20 text-slate-300'
+                        }`}
+                        title="Toggle continuous real-time frame analysis"
                       >
-                        {isVideoPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                        <Radio className={`w-3 h-3 ${isLiveAutoScan ? 'animate-pulse text-emerald-400' : 'text-slate-400'}`} />
+                        <span>{isLiveAutoScan ? 'Live Scan' : 'Scan Paused'}</span>
                       </button>
                       <button
                         type="button"
-                        onClick={toggleVideoMute}
-                        className="p-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-white/20 text-white shadow-sm backdrop-blur-md transition-colors cursor-pointer"
-                        title={isVideoMuted ? 'Unmute Audio' : 'Mute Audio'}
+                        onClick={() => setIsMirrored((m) => !m)}
+                        className="px-2 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-white/20 text-[10px] font-mono text-slate-200 shadow-sm backdrop-blur-md transition-colors cursor-pointer"
+                        title="Flip / Mirror webcam preview"
                       >
-                        {isVideoMuted ? <VolumeX className="w-3.5 h-3.5 text-slate-400" /> : <Volume2 className="w-3.5 h-3.5 text-cyan-400" />}
+                        {isMirrored ? 'Mirrored' : 'Raw'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={switchWebcamCamera}
+                        className="p-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-white/20 text-white shadow-sm backdrop-blur-md transition-colors cursor-pointer"
+                        title="Switch Front / Rear Camera"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5 text-cyan-400" />
                       </button>
                     </>
+                  ) : (
+                    selectedSample.type === 'video' && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={toggleVideoPlayback}
+                          className="p-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-white/20 text-white shadow-sm backdrop-blur-md transition-colors cursor-pointer"
+                          title={isVideoPlaying ? 'Pause Video' : 'Play Video'}
+                        >
+                          {isVideoPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={toggleVideoMute}
+                          className="p-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-white/20 text-white shadow-sm backdrop-blur-md transition-colors cursor-pointer"
+                          title={isVideoMuted ? 'Unmute Audio' : 'Mute Audio'}
+                        >
+                          {isVideoMuted ? <VolumeX className="w-3.5 h-3.5 text-slate-400" /> : <Volume2 className="w-3.5 h-3.5 text-cyan-400" />}
+                        </button>
+                      </>
+                    )
                   )}
 
                   <button
@@ -751,38 +1076,91 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
                 </div>
               </div>
 
+              {/* Webcam Permission / Device Error Banner */}
+              {webcamError && (
+                <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/70 text-rose-800 dark:text-rose-200 text-xs font-mono flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                    <span>{webcamError}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setWebcamError(null)}
+                    className="text-[10px] font-bold underline shrink-0 cursor-pointer"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
+
               {/* High-Impact Primary Action Buttons */}
               <div className="flex flex-col sm:flex-row gap-3">
-                <button
-                  disabled={isScanning}
-                  onClick={() => runSimulation(selectedSample)}
-                  className={`flex-1 py-4 px-6 rounded-2xl font-bold font-mono text-sm sm:text-base flex items-center justify-center gap-3 transition-all min-h-[52px] ${
-                    isScanning
-                      ? 'bg-blue-50 border-2 border-blue-500 text-blue-800 shadow-md cursor-not-allowed'
-                      : 'bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white shadow-lg shadow-blue-600/25 hover:shadow-blue-600/40'
-                  }`}
-                >
-                  {isScanning ? (
-                    <>
-                      <div className="w-5 h-5 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
-                      <span>Analyzing Image... Stage {activeStageIndex + 1} of 5 ({scanProgress}%)</span>
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="w-5 h-5 text-blue-200" />
-                      <span>{hasScanned ? 'Re-Analyze Image with AI Forensics' : 'Analyze Image with AI Forensics'}</span>
+                {isWebcamActive ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={captureWebcamFrameAndScan}
+                      className="flex-1 py-4 px-6 rounded-2xl font-bold font-mono text-sm sm:text-base flex items-center justify-center gap-3 transition-all min-h-[52px] bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white shadow-lg shadow-emerald-600/25 hover:shadow-emerald-600/40 cursor-pointer"
+                    >
+                      <Aperture className="w-5 h-5 text-emerald-100" />
+                      <span>Capture & Deep Forensic Audit</span>
                       <ArrowRight className="w-5 h-5" />
-                    </>
-                  )}
-                </button>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={stopWebcam}
+                      className="py-4 px-5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold font-mono text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md shadow-rose-600/20 transition-colors shrink-0 cursor-pointer"
+                    >
+                      <VideoOff className="w-4 h-4" />
+                      <span>Stop Camera</span>
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      disabled={isScanning}
+                      onClick={() => runSimulation(selectedSample)}
+                      className={`flex-1 py-4 px-6 rounded-2xl font-bold font-mono text-sm sm:text-base flex items-center justify-center gap-3 transition-all min-h-[52px] ${
+                        isScanning
+                          ? 'bg-blue-50 border-2 border-blue-500 text-blue-800 shadow-md cursor-not-allowed'
+                          : 'bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white shadow-lg shadow-blue-600/25 hover:shadow-blue-600/40 cursor-pointer'
+                      }`}
+                    >
+                      {isScanning ? (
+                        <>
+                          <div className="w-5 h-5 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
+                          <span>Analyzing Image... Stage {activeStageIndex + 1} of 5 ({scanProgress}%)</span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="w-5 h-5 text-blue-200" />
+                          <span>{hasScanned ? 'Re-Analyze Image with AI Forensics' : 'Analyze Image with AI Forensics'}</span>
+                          <ArrowRight className="w-5 h-5" />
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isScanning || isWebcamStarting}
+                      onClick={() => startWebcam()}
+                      className="py-4 px-5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 text-emerald-800 dark:text-emerald-300 font-bold font-mono text-xs sm:text-sm flex items-center justify-center gap-2 border border-emerald-300 dark:border-emerald-700/70 transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+                      title="Open live web camera for real-time deepfake detection and snapshot audit"
+                    >
+                      <Camera className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                      <span>{isWebcamStarting ? 'Starting Camera...' : 'Live Web Camera'}</span>
+                    </button>
+                  </>
+                )}
 
                 <button
                   disabled={isScanning}
                   onClick={() => fileInputRef.current?.click()}
-                  className="py-4 px-5 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold font-mono text-xs sm:text-sm flex items-center justify-center gap-2 border border-slate-200 dark:border-slate-700 transition-colors shrink-0"
+                  className="py-4 px-5 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold font-mono text-xs sm:text-sm flex items-center justify-center gap-2 border border-slate-200 dark:border-slate-700 transition-colors shrink-0 cursor-pointer"
                 >
                   <UploadCloud className="w-4 h-4 text-blue-600 dark:text-cyan-400" />
-                  <span>Upload Custom File</span>
+                  <span>Upload File</span>
                 </button>
               </div>
 
@@ -830,9 +1208,9 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
 
               {/* AI Signal Monitor */}
               <SignalMonitor
-                signals={selectedSample.signals}
-                result={selectedSample.result}
-                isScanning={isScanning}
+                signals={isWebcamActive && liveWebcamVerdict ? liveWebcamVerdict.signals : selectedSample.signals}
+                result={isWebcamActive && liveWebcamVerdict ? liveWebcamVerdict.result : selectedSample.result}
+                isScanning={isScanning || (isWebcamActive && !liveWebcamVerdict)}
               />
 
               {/* 6-Vector High-Precision Forensic Ensemble Status Strip */}
@@ -909,10 +1287,18 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
                 {/* Live Stage Subtitle */}
                 <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs">
                   <div className="text-[10px] font-mono font-semibold text-slate-400 dark:text-slate-500 uppercase">
-                    {isScanning ? 'CURRENT ACTIVE OPERATION' : 'PIPELINE STATUS'}
+                    {isWebcamActive ? 'LIVE WEBCAM STREAMING' : isScanning ? 'CURRENT ACTIVE OPERATION' : 'PIPELINE STATUS'}
                   </div>
                   <div className="font-display font-bold text-sm text-slate-900 dark:text-white mt-0.5">
-                    {isScanning ? (
+                    {isWebcamActive ? (
+                      liveWebcamVerdict ? (
+                        <span className={liveWebcamVerdict.isDeepfake ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}>
+                          Live Stream — {liveWebcamVerdict.result} ({liveWebcamVerdict.confidence}%)
+                        </span>
+                      ) : (
+                        <span className="text-cyan-600 dark:text-cyan-400">Live Camera Feed Active — Calibrating...</span>
+                      )
+                    ) : isScanning ? (
                       <span>Stage {activeStageIndex + 1} of 5: {currentStageObj.label}</span>
                     ) : hasScanned ? (
                       <span className={isManipulated ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}>
@@ -923,7 +1309,9 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
                     )}
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
-                    {isScanning
+                    {isWebcamActive
+                      ? 'Real-time 2D DCT spectral harmonics, PRNU silicon noise, and corneal reflection coherence running on live camera frames. Click "Capture & Deep Forensic Audit" to generate a full report.'
+                      : isScanning
                       ? currentStageObj.description
                       : hasScanned
                       ? isManipulated
@@ -1000,7 +1388,7 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
               </div>
 
               {/* Real-time Streaming Diagnostic Logs Console */}
-              <TerminalLog logs={activeLogs} isScanning={isScanning} />
+              <TerminalLog logs={activeLogs} isScanning={isScanning || isWebcamActive} />
 
               {/* Jump to Deep-Dive Report Link */}
               <div className="flex items-center justify-between pt-1">
