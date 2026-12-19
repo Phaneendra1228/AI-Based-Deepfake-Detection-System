@@ -34,6 +34,7 @@ export function App() {
   const [currentPage, setCurrentPage] = useState<PageId>('home');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [activeSample, setActiveSample] = useState<MediaSample>(SAMPLE_MEDIA[0]);
+  const [scannerSampleId, setScannerSampleId] = useState<string | null>(null);
   const [scannerTriggerCount, setScannerTriggerCount] = useState<number>(0);
 
   // Persistent Dark / Light Theme State
@@ -115,10 +116,13 @@ export function App() {
       const target = SAMPLE_MEDIA.find((s) => s.id === sampleId);
       if (target) {
         setActiveSample(target);
+        setScannerSampleId(sampleId);
+        setScannerTriggerCount((c) => c + 1);
       }
+    } else {
+      setScannerSampleId(null);
     }
     handleNavigate('scanner');
-    setScannerTriggerCount((c) => c + 1);
   };
 
   return (
@@ -196,6 +200,7 @@ export function App() {
         {currentPage === 'scanner' && (
           <div key="scanner" className="page-transition">
             <MediaScanner
+              initialSampleId={scannerSampleId}
               autoTriggerCount={scannerTriggerCount}
               onScanComplete={(sample) => setActiveSample(sample)}
               onViewReport={() => handleNavigate('forensics')}

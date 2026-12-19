@@ -6,12 +6,14 @@ interface SignalMonitorProps {
   signals: ForensicSignals;
   result: ClassificationResult;
   isScanning: boolean;
+  isIdle?: boolean;
 }
 
 export const SignalMonitor: React.FC<SignalMonitorProps> = ({
   signals,
   result,
-  isScanning
+  isScanning,
+  isIdle = false
 }) => {
   const signalList = [
     { label: 'FACIAL SIGNAL', value: signals.facialSignal, key: 'facial' },
@@ -94,6 +96,8 @@ export const SignalMonitor: React.FC<SignalMonitorProps> = ({
           className={`flex items-center gap-1.5 font-bold text-xs tracking-wider px-2.5 py-1 rounded-md ${
             isScanning
               ? 'text-blue-700 dark:text-cyan-300 bg-blue-100 dark:bg-blue-950/60 animate-pulse'
+              : isIdle
+              ? 'text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700'
               : isManipulated
               ? 'text-rose-800 dark:text-rose-300 bg-rose-100 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800/60'
               : 'text-emerald-800 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800/60'
@@ -101,6 +105,8 @@ export const SignalMonitor: React.FC<SignalMonitorProps> = ({
         >
           {isScanning ? (
             <span>EVALUATING...</span>
+          ) : isIdle ? (
+            <span>STANDBY • AWAITING MEDIA</span>
           ) : isManipulated ? (
             <>
               <ShieldAlert className="w-3.5 h-3.5 shrink-0 text-rose-600 dark:text-rose-400" />

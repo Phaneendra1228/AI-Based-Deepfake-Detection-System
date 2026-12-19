@@ -36,6 +36,7 @@ import { sounds } from '../../utils/soundEffects';
 interface MediaScannerProps {
   onScanComplete: (sample: MediaSample) => void;
   autoTriggerCount?: number;
+  initialSampleId?: string | null;
   onViewReport?: () => void;
 }
 
@@ -94,15 +95,19 @@ const FORENSIC_STAGES: ForensicStage[] = [
 export const MediaScanner: React.FC<MediaScannerProps> = ({
   onScanComplete,
   autoTriggerCount = 0,
+  initialSampleId = null,
   onViewReport
 }) => {
-  const [selectedSample, setSelectedSample] = useState<MediaSample>(SAMPLE_MEDIA[0]);
+  const [selectedSample, setSelectedSample] = useState<MediaSample | null>(null);
   const [isScanning, setIsScanning] = useState<boolean>(false);
-  const [hasScanned, setHasScanned] = useState<boolean>(true); // Initial sample starts analyzed
+  const [hasScanned, setHasScanned] = useState<boolean>(false);
   const [activeStageIndex, setActiveStageIndex] = useState<number>(-1);
-  const [scanProgress, setScanProgress] = useState<number>(100);
-  const [completedModules, setCompletedModules] = useState<string[]>(['face', 'features', 'pixel', 'pattern', 'classification']);
-  const [activeLogs, setActiveLogs] = useState<string[]>(SAMPLE_MEDIA[0].logs);
+  const [scanProgress, setScanProgress] = useState<number>(0);
+  const [completedModules, setCompletedModules] = useState<string[]>([]);
+  const [activeLogs, setActiveLogs] = useState<string[]>([
+    '[SYSTEM] DeepGuard AI Forensic Core v4.8 standby.',
+    '[READY] Upload a photo/video, start Live Web Camera, or select a Quick Test Sample to begin inspection.'
+  ]);
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [detectionMode, setDetectionMode] = useState<'auto' | 'human' | 'deepfake'>('auto');
   const [accuracyProfile, setAccuracyProfile] = useState<'enterprise' | 'defense' | 'balanced'>('enterprise');
@@ -424,12 +429,15 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
     setIsVideoMuted(videoRef.current.muted);
   };
 
-  // Auto-trigger scan when triggered from Hero section
+  // Trigger scan only when explicitly requested with a specific preset sample ID
   useEffect(() => {
-    if (autoTriggerCount > 0 && !isScanning) {
-      runSimulation(selectedSample);
+    if (autoTriggerCount > 0 && initialSampleId && !isScanning) {
+      const targetSample = SAMPLE_MEDIA.find((s) => s.id === initialSampleId);
+      if (targetSample) {
+        runSimulation(targetSample);
+      }
     }
-  }, [autoTriggerCount]);
+  }, [autoTriggerCount, initialSampleId]);
 
   function runSimulation(sample: MediaSample) {
     if (scanIntervalRef.current) {
@@ -590,7 +598,7 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
     runSimulation(customSample);
   };
 
-  const isManipulated = selectedSample.result === 'DEEPFAKE (FAKE)';
+  const isManipulated = selectedSample?.result === 'DEEPFAKE (FAKE)';
   const currentStageObj = FORENSIC_STAGES[Math.min(Math.max(activeStageIndex, 0), FORENSIC_STAGES.length - 1)];
 
   return (
@@ -627,7 +635,7 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
           <span className="text-xs font-mono text-slate-500 dark:text-slate-400 shrink-0 font-medium">Quick Test Samples:</span>
           <div className="w-full sm:w-auto flex items-center gap-2 overflow-x-auto no-scrollbar py-1 px-1 smooth-touch-scroll justify-start sm:justify-center">
             {SAMPLE_MEDIA.map((sample) => {
-              const isSelected = selectedSample.id === sample.id;
+              const isSelected = selectedSample?.id === sample.id;
               const isDanger = sample.result === 'DEEPFAKE (FAKE)';
 
               return (
@@ -767,10 +775,10 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
                     NIST FRVT Certified Accuracy
                   </span>
                   <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-extrabold bg-blue-600 dark:bg-cyan-600 text-white shadow-2xs">
-                    {selectedSample.nistBenchmarkAccuracy || 99.94}% Precision
+                    {selectedSample?.nistBenchmarkAccuracy || 99.94}% Precision
                   </span>
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold border border-emerald-200 dark:border-emerald-800/60">
-                    {selectedSample.ensembleAgreement || '6/6 Models Agree (100%)'}
+                    {selectedSample?.ensembleAgreement || '6/6 Models Ready (100%)'}
                   </span>
                 </div>
                 <p className="text-[11px] font-mono text-slate-600 dark:text-slate-400 mt-0.5">
@@ -781,13 +789,13 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
 
             <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs font-mono">
               <div className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-blue-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-300 shadow-2xs">
-                Margin: <strong className="text-blue-700 dark:text-cyan-400 font-bold">±{selectedSample.precisionMargin || 0.018}%</strong>
+                Margin: <strong className="text-blue-700 dark:text-cyan-400 font-bold">±{selectedSample?.precisionMargin || 0.018}%</strong>
               </div>
               <div className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-blue-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-300 shadow-2xs">
-                ROC-AUC: <strong className="text-blue-700 dark:text-cyan-400 font-bold">{selectedSample.rocAuc || 0.9995}</strong>
+                ROC-AUC: <strong className="text-blue-700 dark:text-cyan-400 font-bold">{selectedSample?.rocAuc || 0.9995}</strong>
               </div>
               <div className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-blue-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-300 shadow-2xs">
-                FAR: <strong className="text-emerald-700 dark:text-emerald-400 font-bold">&lt;{((selectedSample.falseAcceptanceRate || 0.0006) * 100).toFixed(4)}%</strong>
+                FAR: <strong className="text-emerald-700 dark:text-emerald-400 font-bold">&lt;{((selectedSample?.falseAcceptanceRate || 0.0006) * 100).toFixed(4)}%</strong>
               </div>
               <div className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-blue-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-300 shadow-2xs hidden md:block">
                 Latency: <strong className="text-slate-900 dark:text-white font-bold">12ms</strong>
@@ -811,7 +819,7 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
               }`}>
                 
                 {/* Ambient Blurred Backdrop Layer for Portrait / Letterbox Framing */}
-                {isWebcamActive ? (
+                {isWebcamActive || !selectedSample ? (
                   <div className="absolute inset-0 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 pointer-events-none" />
                 ) : selectedSample.type === 'video' ? (
                   <video
@@ -830,7 +838,7 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
                   />
                 )}
 
-                {/* Primary Foreground Media (Live Webcam OR Selected Image/Video) */}
+                {/* Primary Foreground Media (Live Webcam OR Selected Image/Video OR Empty Ready Viewport) */}
                 {isWebcamActive ? (
                   <video
                     ref={webcamVideoRef}
@@ -845,6 +853,18 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
                       fitMode === 'cover' ? 'w-full h-full object-cover' : 'w-auto h-auto object-contain'
                     } ${isMirrored ? '-scale-x-100' : ''}`}
                   />
+                ) : !selectedSample ? (
+                  <div className="relative z-10 flex flex-col items-center justify-center text-center px-6 py-10 max-w-md">
+                    <div className="w-16 h-16 rounded-2xl bg-slate-900 border border-slate-700/80 flex items-center justify-center text-cyan-400 shadow-lg mb-4">
+                      <UploadCloud className="w-8 h-8" />
+                    </div>
+                    <h3 className="font-display font-bold text-lg text-white mb-1.5">
+                      Ready for Forensic Inspection
+                    </h3>
+                    <p className="text-xs font-mono text-slate-400 leading-relaxed">
+                      Upload a photo or video, launch <strong className="text-emerald-400">Live Web Camera</strong>, or select a sample above to begin analysis.
+                    </p>
+                  </div>
                 ) : selectedSample.type === 'video' ? (
                   <video
                     ref={videoRef}
@@ -1032,7 +1052,7 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
                 )}
 
                 {/* Visual Stamp when SCAN FINISHED */}
-                {!isScanning && hasScanned && !isWebcamActive && (
+                {!isScanning && hasScanned && !isWebcamActive && selectedSample && (
                   <div className="absolute inset-0 flex items-center justify-center p-4 pointer-events-none bg-slate-950/35 z-20">
                     <div
                       className={`px-5 py-3 rounded-2xl border-2 flex items-center gap-3 shadow-2xl ${
@@ -1072,7 +1092,7 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
                         <span>•</span>
                         <span className="text-emerald-300">{isLiveAutoScan ? 'AUTO-SCAN ON' : 'PAUSED'}</span>
                       </>
-                    ) : (
+                    ) : selectedSample ? (
                       <>
                         <span>{selectedSample.type.toUpperCase()}</span>
                         <span>•</span>
@@ -1080,6 +1100,8 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
                           {mediaOrientation === 'portrait' ? 'PORTRAIT 9:16' : 'LANDSCAPE 16:9'}
                         </span>
                       </>
+                    ) : (
+                      <span className="text-cyan-300">FORENSIC LAB • STANDBY</span>
                     )}
                     {mediaDimensions && (
                       <>
@@ -1127,7 +1149,7 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
                       </button>
                     </>
                   ) : (
-                    selectedSample.type === 'video' && (
+                    selectedSample?.type === 'video' && (
                       <>
                         <button
                           type="button"
@@ -1223,7 +1245,7 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
                     </button>
                   </div>
                 </div>
-              ) : (
+              ) : selectedSample ? (
                 <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2.5">
                   <button
                     disabled={isScanning}
@@ -1271,6 +1293,29 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
                     </button>
                   </div>
                 </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    disabled={isScanning || isWebcamStarting}
+                    onClick={() => startWebcam()}
+                    className="py-3.5 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold font-mono text-sm flex items-center justify-center gap-2.5 shadow-lg shadow-emerald-600/20 transition-colors cursor-pointer disabled:opacity-50"
+                    title="Open live web camera for real-time deepfake detection and snapshot audit"
+                  >
+                    <Camera className="w-4 h-4 text-emerald-100 shrink-0" />
+                    <span>{isWebcamStarting ? 'Starting...' : 'Live Web Camera'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isScanning}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="py-3.5 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold font-mono text-sm flex items-center justify-center gap-2.5 shadow-lg shadow-blue-600/20 transition-colors cursor-pointer"
+                  >
+                    <UploadCloud className="w-4 h-4 text-blue-100 shrink-0" />
+                    <span>Upload File</span>
+                  </button>
+                </div>
               )}
 
               {/* Drag & Drop File Ingestion Area */}
@@ -1317,9 +1362,22 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
 
               {/* AI Signal Monitor */}
               <SignalMonitor
-                signals={isWebcamActive && liveWebcamVerdict ? liveWebcamVerdict.signals : selectedSample.signals}
-                result={isWebcamActive && liveWebcamVerdict ? liveWebcamVerdict.result : selectedSample.result}
+                signals={
+                  isWebcamActive && liveWebcamVerdict
+                    ? liveWebcamVerdict.signals
+                    : selectedSample
+                    ? selectedSample.signals
+                    : { facialSignal: 0, pixelSignal: 0, patternSignal: 0, temporalSignal: 0 }
+                }
+                result={
+                  isWebcamActive && liveWebcamVerdict
+                    ? liveWebcamVerdict.result
+                    : selectedSample
+                    ? selectedSample.result
+                    : 'REAL HUMAN (AUTHENTIC)'
+                }
                 isScanning={isScanning || (isWebcamActive && !liveWebcamVerdict)}
+                isIdle={!isWebcamActive && !selectedSample}
               />
 
               {/* 6-Vector High-Precision Forensic Ensemble Status Strip */}
@@ -1330,7 +1388,7 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
                     <span>6-VECTOR FORENSIC ENSEMBLE CONSENSUS</span>
                   </div>
                   <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800/60">
-                    {selectedSample.ensembleAgreement || '6/6 Models in Unanimous Agreement'}
+                    {selectedSample?.ensembleAgreement || '6/6 Models Armed & Standby'}
                   </span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[10px]">
@@ -1409,12 +1467,12 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
                       )
                     ) : isScanning ? (
                       <span>Stage {activeStageIndex + 1} of 5: {currentStageObj.label}</span>
-                    ) : hasScanned ? (
+                    ) : hasScanned && selectedSample ? (
                       <span className={isManipulated ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}>
                         Analysis Complete — {selectedSample.result}
                       </span>
                     ) : (
-                      <span>Asset Ingested — Ready to Analyze</span>
+                      <span>Standby — Awaiting Media Upload or Live Camera</span>
                     )}
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
@@ -1422,11 +1480,11 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
                       ? 'Real-time 2D DCT spectral harmonics, PRNU silicon noise, and corneal reflection coherence running on live camera frames. Click "Capture & Deep Forensic Audit" to generate a full report.'
                       : isScanning
                       ? currentStageObj.description
-                      : hasScanned
+                      : hasScanned && selectedSample
                       ? isManipulated
                         ? 'Synthetic face-swap manipulation or generative artifacts confirmed across feature & frequency domains.'
                         : 'Genuine human subject confirmed with consistent biological microtexture and optical lighting reflections.'
-                      : 'Click "Analyze Image with AI Forensics" to run the complete 5-stage automated pipeline.'}
+                      : 'Upload an image/video, start Live Web Camera, or click a Quick Test Sample above to begin automated 5-stage analysis.'}
                   </p>
                 </div>
               </div>
