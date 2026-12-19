@@ -1,6 +1,7 @@
 @import "tailwindcss/base";
 @import "tailwindcss/components";
 @import "tailwindcss/utilities";
+@import "lenis/dist/lenis.css";
 
 :root {
   color-scheme: light;
@@ -13,6 +14,11 @@ html {
   -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Prevent native smooth-scroll from double-easing Lenis RAF scroll */
+html.lenis {
+  scroll-behavior: auto !important;
 }
 
 body {
@@ -126,13 +132,16 @@ html.dark .glass-panel {
 }
 
 .glass-panel-hover {
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.28s ease,
+              box-shadow 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 
 .glass-panel-hover:hover {
   border-color: rgba(2, 132, 199, 0.4);
   box-shadow: 0 20px 35px -5px rgba(2, 132, 199, 0.12), 0 8px 10px -4px rgba(15, 23, 42, 0.04);
-  transform: translateY(-2px);
+  transform: translate3d(0, -3px, 0);
 }
 
 html.dark .glass-panel-hover:hover {
@@ -205,17 +214,47 @@ html.dark .text-glow-crimson {
 @keyframes pageSlideUpFade {
   0% {
     opacity: 0;
-    transform: translateY(14px) scale(0.996);
+    transform: translate3d(0, 18px, 0) scale(0.992);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 .page-transition {
-  animation: pageSlideUpFade 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: pageSlideUpFade 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: transform, opacity;
+}
+
+/* Smooth Modal Dialog Entrance */
+@keyframes modalSpringIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-modal-in {
+  animation: modalSpringIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Gentle Ambient GPU Float */
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 5.5s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
 }
 
 /* Radar pulse animation */
@@ -315,6 +354,21 @@ html.dark .text-glow-crimson {
   .backdrop-blur-xl {
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+  .page-transition,
+  .animate-float-slow,
+  .animate-marquee-left,
+  .animate-laser-sweep,
+  .animate-spin-reverse,
+  .radar-ping {
+    animation: none !important;
+    transition: none !important;
   }
 }
 

@@ -99,11 +99,12 @@ CONFIDENTIAL • FOR INTERNAL AUDIT AND FORENSIC VERIFICATION USE ONLY
       role="dialog"
       aria-modal="true"
       aria-labelledby="app-modal-title"
+      data-lenis-prevent
       className="fixed inset-0 z-[99999] flex items-center justify-center p-3 sm:p-6 bg-slate-950/75 backdrop-blur-md overflow-y-auto"
       onClick={handleClose}
     >
       <div
-        className="relative w-full max-w-3xl my-auto rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden text-slate-800 dark:text-slate-100 max-h-[92vh] flex flex-col"
+        className="animate-modal-in relative w-full max-w-3xl my-auto rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden text-slate-800 dark:text-slate-100 max-h-[92vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Banner Header Image with Technical HUD */}

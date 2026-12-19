@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Shield, Cpu, Volume2, VolumeX, ArrowRight, Activity, Sun, Moon, ChevronRight } from 'lucide-react';
 import { sounds } from '../utils/soundEffects';
+import { scrollToTop } from '../utils/smoothScroll';
 import { PAGES_LIST, type PageId } from './PagePagination';
 import { LiveTelemetryTicker } from './LiveTelemetryTicker';
 
@@ -61,16 +62,16 @@ export const Navbar: React.FC<NavbarProps> = ({
     sounds.playBlip();
     setMobileMenuOpen(false);
     onNavigate(pageId);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToTop(false);
   };
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 transition-all duration-300 shadow-xs">
       {/* Primary Navigation Row */}
       <div
-        className={`transition-all duration-300 ${
+        className={`transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isScrolled
-            ? 'bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80 py-2.5'
+            ? 'bg-white/95 dark:bg-slate-950/95 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80 shadow-md shadow-slate-900/5 py-2.5'
             : 'bg-white/90 dark:bg-slate-950/90 backdrop-blur-md border-b border-slate-200/50 dark:border-slate-800/50 py-3 sm:py-3.5'
         }`}
       >

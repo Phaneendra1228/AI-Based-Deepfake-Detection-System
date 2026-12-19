@@ -20,8 +20,15 @@ import { WhyDeepGuard } from './components/WhyDeepGuard';
 import { CTASection } from './components/CTASection';
 import { FloatingQuickNav } from './components/FloatingQuickNav';
 import { Footer } from './components/Footer';
+import { ScrollReveal } from './components/ScrollReveal';
 import { PAGES_LIST, type PageId } from './components/PagePagination';
 import { sounds } from './utils/soundEffects';
+import {
+  initSmoothScroll,
+  destroySmoothScroll,
+  resizeSmoothScroll,
+  scrollToTop,
+} from './utils/smoothScroll';
 
 export function App() {
   const [currentPage, setCurrentPage] = useState<PageId>('home');
@@ -55,17 +62,19 @@ export function App() {
     setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
   };
 
-  // Always reset to 'home' on reload / initial launch
+  // Always reset to 'home' on reload / initial launch and boot Lenis smooth scrolling
   useEffect(() => {
     if ('scrollRestoration' in window.history) {
       window.history.scrollRestoration = 'manual';
     }
 
+    initSmoothScroll();
+
     setCurrentPage('home');
     if (window.location.hash && window.location.hash !== '#home') {
       window.history.replaceState(null, '', window.location.pathname + '#home');
     }
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    scrollToTop(true);
 
     const handleHashChange = () => {
       const hash = window.location.hash.replace('#', '') as PageId;
@@ -83,15 +92,22 @@ export function App() {
     window.addEventListener('hashchange', handleHashChange);
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => {
+      destroySmoothScroll();
       window.removeEventListener('hashchange', handleHashChange);
       window.removeEventListener('beforeunload', handleBeforeUnload);
     };
   }, []);
 
+  // Recalculate Lenis bounds cleanly after page switch or boot screen transition
+  useEffect(() => {
+    const timer = window.setTimeout(() => resizeSmoothScroll(), 120);
+    return () => window.clearTimeout(timer);
+  }, [currentPage, isLoading]);
+
   const handleNavigate = (page: PageId) => {
     setCurrentPage(page);
     window.location.hash = page;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToTop(false);
   };
 
   const handleLaunchAnalysis = (sampleId?: string) => {
@@ -147,10 +163,18 @@ export function App() {
               onAnalyzeClick={handleLaunchAnalysis}
               onExploreTechClick={() => handleNavigate('technology')}
             />
-            <LiveThreatRadar />
-            <TrustStrip />
-            <ProblemSection />
-            <TrustSecurity />
+            <ScrollReveal>
+              <LiveThreatRadar />
+            </ScrollReveal>
+            <ScrollReveal delayMs={40}>
+              <TrustStrip />
+            </ScrollReveal>
+            <ScrollReveal delayMs={60}>
+              <ProblemSection />
+            </ScrollReveal>
+            <ScrollReveal delayMs={60}>
+              <TrustSecurity />
+            </ScrollReveal>
           </div>
         )}
 
@@ -160,7 +184,9 @@ export function App() {
         {currentPage === 'technology' && (
           <div key="technology" className="page-transition">
             <TechSection />
-            <HowItWorks />
+            <ScrollReveal>
+              <HowItWorks />
+            </ScrollReveal>
           </div>
         )}
 
@@ -201,7 +227,9 @@ export function App() {
         {currentPage === 'case-studies' && (
           <div key="case-studies" className="page-transition">
             <CustomerStories onTestInScanner={handleLaunchAnalysis} />
-            <WhyDeepGuard />
+            <ScrollReveal>
+              <WhyDeepGuard />
+            </ScrollReveal>
           </div>
         )}
 
@@ -211,10 +239,12 @@ export function App() {
         {currentPage === 'dashboard' && (
           <div key="dashboard" className="page-transition">
             <DashboardPreview />
-            <CTASection
-              onLaunchScanner={handleLaunchAnalysis}
-              onExploreTech={() => handleNavigate('technology')}
-            />
+            <ScrollReveal>
+              <CTASection
+                onLaunchScanner={handleLaunchAnalysis}
+                onExploreTech={() => handleNavigate('technology')}
+              />
+            </ScrollReveal>
           </div>
         )}
       </main>

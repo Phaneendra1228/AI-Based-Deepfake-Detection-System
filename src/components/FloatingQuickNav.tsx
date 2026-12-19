@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowUp, Scan, FileText, Globe, Award, BarChart3 } from 'lucide-react';
 import { sounds } from '../utils/soundEffects';
+import { scrollToTop } from '../utils/smoothScroll';
 import type { PageId } from './PagePagination';
 
 interface FloatingQuickNavProps {
@@ -33,21 +34,24 @@ export const FloatingQuickNav: React.FC<FloatingQuickNavProps> = ({
   const handleGo = (pageId: PageId | 'top') => {
     sounds.playBlip();
     if (pageId === 'top') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      scrollToTop(false);
       return;
     }
     if (onNavigate) {
       onNavigate(pageId);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      scrollToTop(false);
     }
   };
-
-  if (!isVisible) return null;
 
   return (
     <aside
       aria-label="Quick Section Navigation"
-      className="fixed bottom-6 right-6 z-20 flex items-center gap-1.5 p-1.5 rounded-full bg-white/95 dark:bg-slate-900/95 border border-slate-200/90 dark:border-slate-800 shadow-2xl shadow-blue-500/10 dark:shadow-cyan-950/50 backdrop-blur-xl transition-all duration-300 transform-gpu"
+      aria-hidden={!isVisible}
+      className={`fixed bottom-6 right-6 z-20 flex items-center gap-1.5 p-1.5 rounded-full bg-white/95 dark:bg-slate-900/95 border border-slate-200/90 dark:border-slate-800 shadow-2xl shadow-blue-500/10 dark:shadow-cyan-950/50 backdrop-blur-xl transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] transform-gpu will-change-transform ${
+        isVisible
+          ? 'opacity-100 translate-y-0 scale-100 pointer-events-auto'
+          : 'opacity-0 translate-y-4 scale-95 pointer-events-none'
+      }`}
     >
       <button
         onClick={() => handleGo('top')}

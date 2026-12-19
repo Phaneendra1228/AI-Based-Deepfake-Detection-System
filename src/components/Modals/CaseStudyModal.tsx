@@ -112,11 +112,12 @@ CRYPTOGRAPHIC AUDIT SEAL: SHA-256 (VALIDATED BY DEEPGUARD FORENSIC CORE v4.8)
       role="dialog"
       aria-modal="true"
       aria-labelledby="case-modal-title"
+      data-lenis-prevent
       className="fixed inset-0 z-[99999] flex items-center justify-center p-3 sm:p-6 bg-slate-950/75 backdrop-blur-md overflow-y-auto"
       onClick={handleClose}
     >
       <div
-        className="relative w-full max-w-3xl my-auto rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 sm:p-8 text-slate-800 dark:text-slate-100 max-h-[92vh] overflow-y-auto flex flex-col justify-between"
+        className="animate-modal-in relative w-full max-w-3xl my-auto rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 sm:p-8 text-slate-800 dark:text-slate-100 max-h-[92vh] overflow-y-auto flex flex-col justify-between"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Close Button */}
