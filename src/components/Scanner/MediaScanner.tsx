@@ -27,6 +27,7 @@ import {
   Camera,
   VideoOff,
   RefreshCw,
+  RotateCw,
   Aperture,
   Radio,
   AlertCircle
@@ -115,6 +116,9 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
   const [isWebcamStarting, setIsWebcamStarting] = useState<boolean>(false);
   const [webcamError, setWebcamError] = useState<string | null>(null);
   const [webcamFacingMode, setWebcamFacingMode] = useState<'user' | 'environment'>('user');
+  const [webcamRotation, setWebcamRotation] = useState<0 | 90 | 180 | 270>(0);
+  const [webcamDevices, setWebcamDevices] = useState<MediaDeviceInfo[]>([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
   const [isMirrored, setIsMirrored] = useState<boolean>(true);
   const [isLiveAutoScan, setIsLiveAutoScan] = useState<boolean>(true);
   const [liveWebcamVerdict, setLiveWebcamVerdict] = useState<LiveWebcamFrameAnalysis | null>(null);
@@ -158,11 +162,48 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
     setIsWebcamActive(false);
     setIsWebcamStarting(false);
     setLiveWebcamVerdict(null);
+    setWebcamRotation(0);
   };
 
-  const startWebcam = async (facingOverride?: 'user' | 'environment') => {
+  const drawRotatedWebcamFrame = (
+    video: HTMLVideoElement,
+    canvas: HTMLCanvasElement,
+    targetMaxWidth: number,
+    rotation: 0 | 90 | 180 | 270,
+    mirrored: boolean
+  ): CanvasRenderingContext2D | null => {
+    const baseW = Math.min(video.videoWidth, targetMaxWidth);
+    const baseH = Math.max(180, Math.round((video.videoHeight / video.videoWidth) * baseW));
+    const isQuarterTurn = rotation === 90 || rotation === 270;
+    const outW = isQuarterTurn ? baseH : baseW;
+    const outH = isQuarterTurn ? baseW : baseH;
+
+    if (canvas.width !== outW || canvas.height !== outH) {
+      canvas.width = outW;
+      canvas.height = outH;
+    }
+
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+
+    ctx.save();
+    ctx.clearRect(0, 0, outW, outH);
+    ctx.translate(outW / 2, outH / 2);
+    if (rotation !== 0) {
+      ctx.rotate((rotation * Math.PI) / 180);
+    }
+    if (mirrored) {
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(video, -baseW / 2, -baseH / 2, baseW, baseH);
+    ctx.restore();
+    return ctx;
+  };
+
+  const startWebcam = async (facingOverride?: 'user' | 'environment', deviceIdOverride?: string) => {
     if (isScanning) return;
     const targetFacing = facingOverride ?? webcamFacingMode;
+    const targetDeviceId = deviceIdOverride ?? null;
 
     setWebcamError(null);
     setIsWebcamStarting(true);
@@ -179,16 +220,30 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
         webcamStreamRef.current.getTracks().forEach((t) => t.stop());
       }
 
+      const videoConstraints: MediaTrackConstraints = targetDeviceId
+        ? { deviceId: { exact: targetDeviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
+        : { facingMode: { ideal: targetFacing }, width: { ideal: 1280 }, height: { ideal: 720 } };
+
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: { ideal: targetFacing },
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-        },
+        video: videoConstraints,
         audio: false,
       });
 
+      const activeTrack = stream.getVideoTracks()[0];
+      const activeSettings = activeTrack?.getSettings?.();
+      const activeDevId = activeSettings?.deviceId || targetDeviceId || null;
+
+      if (navigator.mediaDevices.enumerateDevices) {
+        try {
+          const allDevices = await navigator.mediaDevices.enumerateDevices();
+          setWebcamDevices(allDevices.filter((d) => d.kind === 'videoinput'));
+        } catch {
+          // Ignore device enumeration errors on restricted browsers
+        }
+      }
+
       webcamStreamRef.current = stream;
+      setSelectedDeviceId(activeDevId);
       setWebcamFacingMode(targetFacing);
       setIsMirrored(targetFacing === 'user');
       setIsWebcamActive(true);
@@ -200,11 +255,12 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
       prevFrameDataRef.current = null;
       sounds.playScan();
 
+      const camLabel = activeTrack?.label || (targetFacing === 'user' ? 'Front User Camera' : 'Rear Camera');
       setActiveLogs([
-        `[WEBCAM] WebRTC optical camera stream initialized (${targetFacing === 'user' ? 'Front User Camera' : 'Rear Camera'})`,
+        `[WEBCAM] WebRTC optical camera stream initialized (${camLabel})`,
         `[CALIBRATION] 6-Vector Real-Time Biometric Engine active • Mode: ${accuracyProfile.toUpperCase()}`,
         `[LIVE] Streaming 2D DCT spectral harmonics, PRNU sensor noise, and corneal ray-tracing...`,
-        `[TIP] Click "Capture & Deep Forensic Audit" at any moment to save a certified snapshot report.`,
+        `[TIP] Use "Rotate Camera" to adjust 90°/180°/270° angle or switch physical lenses anytime.`,
       ]);
     } catch (err: any) {
       setIsWebcamStarting(false);
@@ -218,7 +274,24 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
     }
   };
 
+  const rotateWebcamOrientation = () => {
+    const nextRotation = ((webcamRotation + 90) % 360) as 0 | 90 | 180 | 270;
+    setWebcamRotation(nextRotation);
+    prevFrameDataRef.current = null;
+    sounds.playBlip();
+    setActiveLogs((prev) => [...prev.slice(-24), `[WEBCAM] Camera feed rotated to ${nextRotation}° orientation`]);
+  };
+
   const switchWebcamCamera = () => {
+    if (webcamDevices.length > 1) {
+      const currentIdx = webcamDevices.findIndex((d) => d.deviceId === selectedDeviceId);
+      const nextDevice = webcamDevices[(currentIdx + 1) % webcamDevices.length];
+      if (nextDevice?.deviceId) {
+        const nextFacing = webcamFacingMode === 'user' ? 'environment' : 'user';
+        startWebcam(nextFacing, nextDevice.deviceId);
+        return;
+      }
+    }
     const nextFacing = webcamFacingMode === 'user' ? 'environment' : 'user';
     startWebcam(nextFacing);
   };
@@ -261,21 +334,13 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
         webcamCanvasRef.current = document.createElement('canvas');
       }
       const canvas = webcamCanvasRef.current;
-      const sampleW = 320;
-      const sampleH = Math.max(180, Math.round((video.videoHeight / video.videoWidth) * sampleW));
-      if (canvas.width !== sampleW || canvas.height !== sampleH) {
-        canvas.width = sampleW;
-        canvas.height = sampleH;
-      }
-
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const ctx = drawRotatedWebcamFrame(video, canvas, 320, webcamRotation, false);
       if (!ctx) return;
 
-      ctx.drawImage(video, 0, 0, sampleW, sampleH);
       const liveAnalysis = analyzeLiveWebcamFrame(
         ctx,
-        sampleW,
-        sampleH,
+        canvas.width,
+        canvas.height,
         prevFrameDataRef.current,
         detectionMode,
         accuracyProfile
@@ -291,7 +356,7 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
       window.clearInterval(intervalId);
       liveScanIntervalRef.current = null;
     };
-  }, [isWebcamActive, isLiveAutoScan, detectionMode, accuracyProfile]);
+  }, [isWebcamActive, isLiveAutoScan, detectionMode, accuracyProfile, webcamRotation]);
 
   const captureWebcamFrameAndScan = () => {
     const video = webcamVideoRef.current;
@@ -300,15 +365,9 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
       return;
     }
 
-    const captureWidth = Math.min(video.videoWidth, 1280);
-    const captureHeight = Math.round((video.videoHeight / video.videoWidth) * captureWidth);
     const captureCanvas = document.createElement('canvas');
-    captureCanvas.width = captureWidth;
-    captureCanvas.height = captureHeight;
-    const ctx = captureCanvas.getContext('2d');
+    const ctx = drawRotatedWebcamFrame(video, captureCanvas, 1280, webcamRotation, isMirrored);
     if (!ctx) return;
-
-    ctx.drawImage(video, 0, 0, captureWidth, captureHeight);
     sounds.playComplete();
 
     captureCanvas.toBlob(
@@ -758,9 +817,14 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
                       const v = e.currentTarget;
                       handleMediaMetadata(v.videoWidth, v.videoHeight);
                     }}
+                    style={{
+                      transform: `rotate(${webcamRotation}deg) ${isMirrored ? 'scaleX(-1)' : ''}${
+                        webcamRotation === 90 || webcamRotation === 270 ? ' scale(0.72)' : ''
+                      }`,
+                    }}
                     className={`relative z-10 max-h-[520px] max-w-full rounded-lg shadow-2xl transition-all duration-300 ${
                       fitMode === 'cover' ? 'w-full h-full object-cover' : 'w-auto h-auto object-contain'
-                    } ${isMirrored ? '-scale-x-100' : ''}`}
+                    }`}
                   />
                 ) : selectedSample.type === 'video' ? (
                   <video
@@ -1034,11 +1098,21 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={switchWebcamCamera}
-                        className="p-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-white/20 text-white shadow-sm backdrop-blur-md transition-colors cursor-pointer"
-                        title="Switch Front / Rear Camera"
+                        onClick={rotateWebcamOrientation}
+                        className="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-white/20 text-[10px] font-mono text-slate-200 shadow-sm backdrop-blur-md transition-colors cursor-pointer"
+                        title="Rotate camera frame 90° clockwise"
                       >
-                        <RefreshCw className="w-3.5 h-3.5 text-cyan-400" />
+                        <RotateCw className="w-3 h-3 text-cyan-400" />
+                        <span>{webcamRotation === 0 ? 'Rotate 90°' : `${webcamRotation}°`}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={switchWebcamCamera}
+                        className="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-white/20 text-[10px] font-mono text-white shadow-sm backdrop-blur-md transition-colors cursor-pointer"
+                        title="Switch Front / Rear / External Camera"
+                      >
+                        <RefreshCw className="w-3 h-3 text-cyan-400" />
+                        <span>Switch</span>
                       </button>
                     </>
                   ) : (
@@ -1105,6 +1179,16 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
                       <Aperture className="w-5 h-5 text-emerald-100" />
                       <span>Capture & Deep Forensic Audit</span>
                       <ArrowRight className="w-5 h-5" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={rotateWebcamOrientation}
+                      className="py-4 px-5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold font-mono text-xs sm:text-sm flex items-center justify-center gap-2 border border-slate-600/60 shadow-md transition-colors shrink-0 cursor-pointer"
+                      title="Rotate camera feed 90° clockwise"
+                    >
+                      <RotateCw className="w-4 h-4 text-cyan-400" />
+                      <span>Rotate Camera{webcamRotation > 0 ? ` (${webcamRotation}°)` : ''}</span>
                     </button>
 
                     <button

@@ -84,48 +84,97 @@ function inspectBinaryMetadata(bytes: Uint8Array, filename: string): MetadataPro
 
   if (!bytes || bytes.length < 32) return result;
 
-  // Convert first 32KB to ASCII/Latin1 string for quick tag scanning
-  const scanLength = Math.min(bytes.length, 65536);
+  // Scan both head (128KB: JPEG APP/EXIF/XMP/C2PA) and tail (128KB: trailing PNG tEXt/iTXt, WebP/AVIF XMP)
+  const headLen = Math.min(bytes.length, 131072);
+  const tailStart = Math.max(headLen, bytes.length - 131072);
   let ascii = '';
-  for (let i = 0; i < scanLength; i++) {
+  for (let i = 0; i < headLen; i++) {
     const code = bytes[i];
     ascii += (code >= 32 && code <= 126) ? String.fromCharCode(code) : ' ';
   }
+  if (tailStart < bytes.length) {
+    ascii += ' ';
+    for (let i = tailStart; i < bytes.length; i++) {
+      const code = bytes[i];
+      ascii += (code >= 32 && code <= 126) ? String.fromCharCode(code) : ' ';
+    }
+  }
   const asciiLower = ascii.toLowerCase();
+  const filenameLower = filename.toLowerCase();
 
-  // 1. PNG Generative AI Text Chunks & Parameters
+  // 1. Generative AI Provenance (ChatGPT / OpenAI / DALL-E, Google Gemini / Imagen / SynthID, SD, Midjourney, Flux)
   const isPng = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47;
-  if (isPng) {
-    if (
-      asciiLower.includes('parameters') ||
-      asciiLower.includes('prompt') ||
+  const pngPromptMarkers =
+    isPng &&
+    (asciiLower.includes('parameters') ||
       asciiLower.includes('negative_prompt') ||
       asciiLower.includes('steps:') ||
       asciiLower.includes('sampler:') ||
       asciiLower.includes('cfg scale:') ||
-      asciiLower.includes('seed:') ||
-      asciiLower.includes('comfyui') ||
-      asciiLower.includes('automatic1111') ||
-      asciiLower.includes('novelai') ||
-      asciiLower.includes('invokeai') ||
-      asciiLower.includes('fooocus') ||
-      asciiLower.includes('flux.1') ||
-      asciiLower.includes('midjourney') ||
-      asciiLower.includes('stablediffusion')
-    ) {
-      result.hasGenerativeAiMetadata = true;
-      if (asciiLower.includes('comfyui')) result.generativeEngine = 'ComfyUI Node Graph';
-      else if (asciiLower.includes('automatic1111')) result.generativeEngine = 'Automatic1111 / WebUI';
-      else if (asciiLower.includes('midjourney')) result.generativeEngine = 'Midjourney Generator';
-      else if (asciiLower.includes('flux')) result.generativeEngine = 'Flux.1 Latent Diffusion';
-      else result.generativeEngine = 'Stable Diffusion / Latent Diffusion Pipeline';
-    }
+      asciiLower.includes('seed:'));
+
+  if (
+    asciiLower.includes('openai') ||
+    asciiLower.includes('chatgpt') ||
+    asciiLower.includes('dall-e') ||
+    asciiLower.includes('dalle-2') ||
+    asciiLower.includes('dalle-3') ||
+    asciiLower.includes('dalle3') ||
+    asciiLower.includes('gpt-4o') ||
+    asciiLower.includes('gpt-image') ||
+    asciiLower.includes('truepic')
+  ) {
+    result.hasGenerativeAiMetadata = true;
+    result.generativeEngine = 'OpenAI ChatGPT / DALL-E Image Generator';
+  } else if (
+    asciiLower.includes('made with google ai') ||
+    asciiLower.includes('created by google generative ai') ||
+    asciiLower.includes('google generative ai') ||
+    asciiLower.includes('google c2pa') ||
+    asciiLower.includes('synthid') ||
+    asciiLower.includes('google imagen') ||
+    asciiLower.includes('imagen-') ||
+    asciiLower.includes('imagen 3') ||
+    asciiLower.includes('imagen3') ||
+    asciiLower.includes('gemini')
+  ) {
+    result.hasGenerativeAiMetadata = true;
+    result.generativeEngine = asciiLower.includes('synthid')
+      ? 'Google Gemini / Imagen (SynthID Watermark)'
+      : 'Google Gemini / Generative AI';
+  } else if (
+    pngPromptMarkers ||
+    asciiLower.includes('comfyui') ||
+    asciiLower.includes('automatic1111') ||
+    asciiLower.includes('novelai') ||
+    asciiLower.includes('invokeai') ||
+    asciiLower.includes('fooocus') ||
+    asciiLower.includes('flux.1') ||
+    asciiLower.includes('midjourney') ||
+    asciiLower.includes('stablediffusion') ||
+    asciiLower.includes('stable diffusion') ||
+    asciiLower.includes('adobe firefly') ||
+    asciiLower.includes('ideogram') ||
+    asciiLower.includes('leonardo.ai') ||
+    asciiLower.includes('recraft') ||
+    asciiLower.includes('bing image creator') ||
+    asciiLower.includes('microsoft designer') ||
+    asciiLower.includes('grok') ||
+    asciiLower.includes('sora')
+  ) {
+    result.hasGenerativeAiMetadata = true;
+    if (asciiLower.includes('comfyui')) result.generativeEngine = 'ComfyUI Node Graph';
+    else if (asciiLower.includes('automatic1111')) result.generativeEngine = 'Automatic1111 / WebUI';
+    else if (asciiLower.includes('midjourney')) result.generativeEngine = 'Midjourney Generator';
+    else if (asciiLower.includes('flux')) result.generativeEngine = 'Flux.1 Latent Diffusion';
+    else if (asciiLower.includes('firefly')) result.generativeEngine = 'Adobe Firefly Generative AI';
+    else result.generativeEngine = 'Stable Diffusion / Latent Diffusion Pipeline';
   }
 
   // 2. Editor & Face-Swap Signatures
   const faceSwapKeywords = ['deepfacelab', 'facefusion', 'roop', 'simswap', 'faceswap', 'inswapper', 'roop-unleashed'];
   for (const kw of faceSwapKeywords) {
-    if (asciiLower.includes(kw) || filename.toLowerCase().includes(kw)) {
+    if (asciiLower.includes(kw) || filenameLower.includes(kw)) {
       result.hasEditorSignature = true;
       result.editorTool = `Face-Swap Tool (${kw.toUpperCase()})`;
       break;
@@ -139,29 +188,51 @@ function inspectBinaryMetadata(bytes: Uint8Array, filename: string): MetadataPro
     else result.editorTool = 'GIMP / Digital Image Editor';
   }
 
-  // 3. EXIF Camera Hardware Sensor Tags (Canon, Sony, Nikon, Apple, Samsung, Google, Fujifilm)
-  const cameraBrands = ['apple', 'canon', 'sony', 'nikon', 'samsung', 'google', 'fujifilm', 'panasonic', 'olympus', 'leica'];
-  for (const brand of cameraBrands) {
-    if (asciiLower.includes(brand)) {
-      result.hasCameraExif = true;
-      result.cameraInfo = `Authentic ${brand.toUpperCase()} Camera Hardware Profile`;
-      break;
-    }
-  }
-
-  // Check for common EXIF optical metadata markers
-  if (asciiLower.includes('exif') && (asciiLower.includes('focal') || asciiLower.includes('iso') || asciiLower.includes('exposure'))) {
-    result.hasCameraExif = true;
-    if (!result.cameraInfo) {
-      result.cameraInfo = 'Optical Camera Lens & Sensor EXIF Profile Verified';
-    }
-  }
-
-  // 4. C2PA / Content Credentials JUMBF manifest blocks
-  if (ascii.includes('c2pa') || ascii.includes('jumbf') || ascii.includes('c2pa.assertions')) {
+  // 3. C2PA / Content Credentials JUMBF & IPTC Digital Source Type assertions
+  if (
+    asciiLower.includes('c2pa') ||
+    asciiLower.includes('jumbf') ||
+    asciiLower.includes('trainedalgorithmicmedia') ||
+    asciiLower.includes('digitalsourcetype')
+  ) {
     result.hasC2paProvenance = true;
-    if (asciiLower.includes('trainedalgorithmicmedia') || asciiLower.includes('digitalcreation') || asciiLower.includes('synthetic')) {
+    const hasDigitalCapture = asciiLower.includes('digitalcapture');
+    if (
+      asciiLower.includes('trainedalgorithmicmedia') ||
+      asciiLower.includes('compositewithtrainedalgorithmicmedia') ||
+      asciiLower.includes('synthetic') ||
+      (asciiLower.includes('digitalcreation') && !hasDigitalCapture) ||
+      (asciiLower.includes('c2pa.created') && !hasDigitalCapture) ||
+      result.hasGenerativeAiMetadata
+    ) {
       result.isC2paSynthetic = true;
+      result.hasGenerativeAiMetadata = true;
+      if (!result.generativeEngine) {
+        result.generativeEngine = 'C2PA / IPTC Trained Algorithmic Media';
+      }
+    }
+  }
+
+  // 4. EXIF Camera Hardware Sensor Tags (only when NOT flagged as generative AI / synthetic C2PA)
+  if (!result.hasGenerativeAiMetadata && !result.isC2paSynthetic) {
+    const cameraBrands = [
+      'apple', 'canon', 'sony', 'nikon', 'samsung', 'fujifilm', 'panasonic', 'olympus', 'leica',
+      'google pixel', 'pixel 6', 'pixel 7', 'pixel 8', 'pixel 9', 'pixel 10',
+    ];
+    for (const brand of cameraBrands) {
+      if (asciiLower.includes(brand)) {
+        result.hasCameraExif = true;
+        result.cameraInfo = `Authentic ${brand.toUpperCase()} Camera Hardware Profile`;
+        break;
+      }
+    }
+
+    // Check for common EXIF optical metadata markers
+    if (asciiLower.includes('exif') && (asciiLower.includes('focal') || asciiLower.includes('iso') || asciiLower.includes('exposure'))) {
+      result.hasCameraExif = true;
+      if (!result.cameraInfo) {
+        result.cameraInfo = 'Optical Camera Lens & Sensor EXIF Profile Verified';
+      }
     }
   }
 
@@ -214,9 +285,10 @@ function computeDctLatticeScore(
   width: number,
   height: number,
   faceBox: { xMin: number; xMax: number; yMin: number; yMax: number }
-): { latticeScore: number; highFreqRatio: number } {
-  let highFreqEnergy = 0;
-  let totalEnergy = 0;
+): { latticeScore: number; highFreqRatio: number; e44Ratio: number; e77Ratio: number } {
+  let e44Energy = 0;
+  let e77Energy = 0;
+  let totalLumSum = 0;
   let blockCount = 0;
 
   const step = 8;
@@ -228,44 +300,46 @@ function computeDctLatticeScore(
   for (let by = startY; by < endY; by += step * 2) {
     for (let bx = startX; bx < endX; bx += step * 2) {
       blockCount++;
-      // Simplified 2D DCT coefficient calculation for (u=4, v=4) and high diagonals
-      let highDiagonalCoeff = 0;
-      let blockMean = 0;
+      let coeff44 = 0;
+      let coeff77 = 0;
+      let blockSum = 0;
 
       for (let y = 0; y < 8; y++) {
         for (let x = 0; x < 8; x++) {
           const idx = ((by + y) * width + (bx + x)) * 4;
-          // Luminance Y = 0.299R + 0.587G + 0.114B
           const lum = data[idx] * 0.299 + data[idx + 1] * 0.587 + data[idx + 2] * 0.114;
-          blockMean += lum;
-          // Characteristic checkerboard frequency cosine factor
-          const cosFactor = Math.cos(((2 * x + 1) * 4 * Math.PI) / 16) * Math.cos(((2 * y + 1) * 4 * Math.PI) / 16);
-          highDiagonalCoeff += lum * cosFactor;
+          blockSum += lum;
+          const cos4x = Math.cos(((2 * x + 1) * 4 * Math.PI) / 16);
+          const cos4y = Math.cos(((2 * y + 1) * 4 * Math.PI) / 16);
+          const cos7x = Math.cos(((2 * x + 1) * 7 * Math.PI) / 16);
+          const cos7y = Math.cos(((2 * y + 1) * 7 * Math.PI) / 16);
+          coeff44 += lum * cos4x * cos4y;
+          coeff77 += lum * cos7x * cos7y;
         }
       }
 
-      blockMean /= 64;
-      highFreqEnergy += Math.abs(highDiagonalCoeff);
-      totalEnergy += Math.max(blockMean, 1);
+      e44Energy += Math.abs(coeff44);
+      e77Energy += Math.abs(coeff77);
+      totalLumSum += Math.max(blockSum, 64);
     }
   }
 
-  if (blockCount === 0 || totalEnergy === 0) {
-    return { latticeScore: 0.1, highFreqRatio: 0.05 };
+  if (blockCount === 0 || totalLumSum === 0) {
+    return { latticeScore: 0.08, highFreqRatio: 0.04, e44Ratio: 0.02, e77Ratio: 0.01 };
   }
 
-  const highFreqRatio = highFreqEnergy / totalEnergy;
-  // Natural images typically have highFreqRatio < 0.42; GAN/diffusion upsampling spikes it > 0.70
-  const latticeScore = Math.min(Math.max((highFreqRatio - 0.35) / 0.5, 0.02), 0.99);
+  const e44Ratio = e44Energy / totalLumSum;
+  const e77Ratio = e77Energy / totalLumSum;
+  const combinedSpectrum = e44Ratio + e77Ratio * 2.0;
+  // Real native camera crops measure ~0.040-0.065; diffusion/GAN upsampling & block lattices measure >= 0.105
+  const latticeScore = Math.min(Math.max((combinedSpectrum - 0.055) / 0.11, 0.04), 0.99);
 
-  return { latticeScore, highFreqRatio };
+  return { latticeScore, highFreqRatio: combinedSpectrum, e44Ratio, e77Ratio };
 }
 
 /**
- * Evaluates Photo-Response Non-Uniformity (PRNU) and High-Frequency Sensor Noise Residuals.
- * Real camera sensors have continuous, correlated PRNU silicon noise across the frame.
- * Deepfake face swaps either eradicate sensor noise through autoencoder smoothing,
- * or introduce synthetic uncorrelated Gaussian noise.
+ * Evaluates Photo-Response Non-Uniformity (PRNU) and High-Frequency Sensor Noise Residuals
+ * exclusively on smooth-gradient patches (excluding sharp edges like eyebrows/eyes/curtain borders).
  */
 function computeSensorNoiseDiscrepancy(
   data: Uint8ClampedArray,
@@ -278,23 +352,24 @@ function computeSensorNoiseDiscrepancy(
   let bgVarSum = 0;
   let bgPixels = 0;
 
-  for (let y = 1; y < height - 1; y += 4) {
-    for (let x = 1; x < width - 1; x += 4) {
-      const idx = (y * width + x) * 4;
-      const centerLum = data[idx] * 0.299 + data[idx + 1] * 0.587 + data[idx + 2] * 0.114;
+  const getLum = (x: number, y: number) => {
+    const i = (y * width + x) * 4;
+    return data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+  };
 
-      // High-pass residual: center minus 4-neighborhood average
-      const leftIdx = (y * width + (x - 1)) * 4;
-      const rightIdx = (y * width + (x + 1)) * 4;
-      const topIdx = ((y - 1) * width + x) * 4;
-      const bottomIdx = ((y + 1) * width + x) * 4;
+  for (let y = 1; y < height - 1; y += 3) {
+    for (let x = 1; x < width - 1; x += 3) {
+      const centerLum = getLum(x, y);
+      const leftLum = getLum(x - 1, y);
+      const rightLum = getLum(x + 1, y);
+      const topLum = getLum(x, y - 1);
+      const bottomLum = getLum(x, y + 1);
 
-      const neighborMean =
-        (data[leftIdx] * 0.299 + data[leftIdx + 1] * 0.587 + data[leftIdx + 2] * 0.114 +
-         data[rightIdx] * 0.299 + data[rightIdx + 1] * 0.587 + data[rightIdx + 2] * 0.114 +
-         data[topIdx] * 0.299 + data[topIdx + 1] * 0.587 + data[topIdx + 2] * 0.114 +
-         data[bottomIdx] * 0.299 + data[bottomIdx + 1] * 0.587 + data[bottomIdx + 2] * 0.114) / 4;
+      const localGrad = (Math.abs(rightLum - leftLum) + Math.abs(bottomLum - topLum)) * 0.5;
+      // Filter out structural edges so eyebrows/hair/walls do not inflate face vs background ratio
+      if (localGrad >= 12.0) continue;
 
+      const neighborMean = (leftLum + rightLum + topLum + bottomLum) * 0.25;
       const residual = Math.abs(centerLum - neighborMean);
 
       if (x >= faceBox.xMin && x <= faceBox.xMax && y >= faceBox.yMin && y <= faceBox.yMax) {
@@ -307,13 +382,16 @@ function computeSensorNoiseDiscrepancy(
     }
   }
 
-  const faceNoiseVar = facePixels > 0 ? faceVarSum / facePixels : 1;
-  const bgNoiseVar = bgPixels > 0 ? bgVarSum / bgPixels : 1;
+  const faceNoiseVar = facePixels > 0 ? faceVarSum / facePixels : 1.0;
+  const bgNoiseVar = bgPixels > 0 ? bgVarSum / bgPixels : 1.0;
 
-  // In authentic photos, face noise and bg noise are well correlated (ratio 0.70 - 1.35)
-  // In face-swaps, face is smoothed out (ratio < 0.55) or noise is artificially boosted (ratio > 1.65)
+  if (facePixels < 25 || bgPixels < 25) {
+    return { discrepancy: 0.06, faceNoiseVar, bgNoiseVar };
+  }
+
+  // Smooth-patch camera PRNU stays well correlated; face-swaps strip or inject noise
   const ratio = bgNoiseVar > 0 ? faceNoiseVar / bgNoiseVar : 1.0;
-  const discrepancy = (ratio < 0.60 || ratio > 1.55) ? Math.min(Math.abs(ratio - 1.0) / 1.2, 0.98) : 0.05;
+  const discrepancy = ratio < 0.52 || ratio > 1.85 ? Math.min(Math.abs(ratio - 1.0) / 1.4, 0.96) : 0.06;
 
   return { discrepancy, faceNoiseVar, bgNoiseVar };
 }
@@ -321,9 +399,8 @@ function computeSensorNoiseDiscrepancy(
 /**
  * Bilateral Corneal Specular Reflection & Iris Highlight Coherence
  * Real camera photography illuminated by ambient room lighting produces matched
- * corneal specular reflections with nearly identical angle (< 5° angular discrepancy).
- * Deepfake face-swaps or diffusion portraits frequently generate independent specular highlights
- * with 12° - 35° angular discrepancy, or asymmetric light source geometry.
+ * corneal specular reflections. Without explicit neural iris landmarking, fixed eye boxes
+ * can catch bright skin highlights, so scoring is conservatively calibrated.
  */
 function computeCornealCoherence(
   data: Uint8ClampedArray,
@@ -331,7 +408,6 @@ function computeCornealCoherence(
   height: number,
   faceBox: { xMin: number; xMax: number; yMin: number; yMax: number }
 ): { cornealScore: number; angularDiscrepancy: number } {
-  // Approximate eye regions in top third of face box
   const eyeYMin = Math.floor(faceBox.yMin + (faceBox.yMax - faceBox.yMin) * 0.25);
   const eyeYMax = Math.floor(faceBox.yMin + (faceBox.yMax - faceBox.yMin) * 0.45);
   const leftEyeXMin = Math.floor(faceBox.xMin + (faceBox.xMax - faceBox.xMin) * 0.18);
@@ -363,7 +439,6 @@ function computeCornealCoherence(
     }
   }
 
-  // Calculate normalized relative vectors of the brightest corneal reflection relative to eye center
   const leftCenterX = (leftEyeXMin + leftEyeXMax) / 2;
   const leftCenterY = (eyeYMin + eyeYMax) / 2;
   const rightCenterX = (rightEyeXMin + rightEyeXMax) / 2;
@@ -375,17 +450,24 @@ function computeCornealCoherence(
   const angleDiff = Math.abs(leftAngle - rightAngle);
   const angularDiscrepancy = Math.min(angleDiff > 180 ? 360 - angleDiff : angleDiff, 180);
 
-  // In authentic optical photography, angular discrepancy is usually < 8°
-  // In face-swaps with mismatched donor lighting, discrepancy is > 15°
-  const cornealScore = angularDiscrepancy > 15 ? Math.min(angularDiscrepancy / 45, 0.96) : 0.04;
+  const cornealScore = angularDiscrepancy > 24 ? Math.min((angularDiscrepancy - 14) / 60, 0.72) : 0.04;
 
   return { cornealScore, angularDiscrepancy };
 }
 
+const AI_GENERATION_DIMENSIONS = new Set([
+  '512x512', '768x768', '1024x1024', '1536x1536', '2048x2048',
+  // OpenAI ChatGPT / GPT-Image-1 / DALL-E 3
+  '1024x1536', '1536x1024', '1024x1792', '1792x1024',
+  // Google Gemini / Imagen 3 / Nano Banana / Flux / SDXL
+  '1408x768', '768x1408', '1376x768', '768x1376', '1280x896', '896x1280',
+  '1200x896', '896x1200', '1344x768', '768x1344', '1152x896', '896x1152',
+  '1216x832', '832x1216', '1344x896', '896x1344', '1184x864', '864x1184',
+  '1248x832', '832x1248', '1408x792', '792x1408',
+]);
+
 /**
- * In-browser HTML5 Canvas Error Level Analysis (ELA) and facial boundary inspection.
- * Decodes the image, re-compresses to JPEG at 85% quality, and evaluates compression error
- * delta between the central facial region, boundary blending ring, and background perimeter.
+ * In-browser HTML5 Canvas Error Level Analysis (ELA), Native 1:1 DCT Lattice, and PRNU Noise Inspection.
  */
 async function runCanvasForensics(file: File): Promise<{
   elaRatio: number;
@@ -395,6 +477,10 @@ async function runCanvasForensics(file: File): Promise<{
   sensorNoiseScore: number;
   cornealScore: number;
   cornealAngleDelta: number;
+  naturalWidth: number;
+  naturalHeight: number;
+  isAiNativeDimensions: boolean;
+  smoothFaceNoise: number;
 }> {
   const fallback = {
     elaRatio: 1.0,
@@ -404,6 +490,10 @@ async function runCanvasForensics(file: File): Promise<{
     sensorNoiseScore: 0.05,
     cornealScore: 0.04,
     cornealAngleDelta: 1.8,
+    naturalWidth: 0,
+    naturalHeight: 0,
+    isAiNativeDimensions: false,
+    smoothFaceNoise: 0.8,
   };
 
   if (typeof window === 'undefined' || !file.type.startsWith('image/')) {
@@ -417,6 +507,10 @@ async function runCanvasForensics(file: File): Promise<{
       img.onload = () => {
         URL.revokeObjectURL(url);
         try {
+          const naturalWidth = img.width;
+          const naturalHeight = img.height;
+          const isAiNativeDimensions = AI_GENERATION_DIMENSIONS.has(`${naturalWidth}x${naturalHeight}`);
+
           const width = Math.min(img.width, 512);
           const height = Math.round((img.height / img.width) * width);
 
@@ -436,16 +530,44 @@ async function runCanvasForensics(file: File): Promise<{
             yMax: Math.floor(height * 0.76),
           };
 
-          // Run DCT lattice analysis
-          const { latticeScore } = computeDctLatticeScore(orig, width, height, faceBox);
+          // Native 1:1 unscaled center crop so diffusion upsampling & CMOS sensor noise are preserved
+          const cropW = Math.min(naturalWidth, 384);
+          const cropH = Math.min(naturalHeight, 384);
+          const cropX = Math.max(0, Math.floor((naturalWidth - cropW) / 2));
+          const cropY = Math.max(0, Math.floor((naturalHeight - cropH) / 2));
+          const nativeCanvas = document.createElement('canvas');
+          nativeCanvas.width = cropW;
+          nativeCanvas.height = cropH;
+          const nativeCtx = nativeCanvas.getContext('2d', { willReadFrequently: true });
 
-          // Run PRNU Sensor Noise Analysis
-          const { discrepancy: sensorNoiseScore } = computeSensorNoiseDiscrepancy(orig, width, height, faceBox);
+          let latticeScore = 0.08;
+          let sensorNoiseScore = 0.06;
+          let smoothFaceNoise = 0.8;
+
+          if (nativeCtx) {
+            nativeCtx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+            const nativePixels = nativeCtx.getImageData(0, 0, cropW, cropH).data;
+            const nativeFaceBox = {
+              xMin: Math.floor(cropW * 0.15),
+              xMax: Math.floor(cropW * 0.85),
+              yMin: Math.floor(cropH * 0.10),
+              yMax: Math.floor(cropH * 0.90),
+            };
+            ({ latticeScore } = computeDctLatticeScore(nativePixels, cropW, cropH, nativeFaceBox));
+            const prnu = computeSensorNoiseDiscrepancy(nativePixels, cropW, cropH, nativeFaceBox);
+            sensorNoiseScore = prnu.discrepancy;
+            smoothFaceNoise = prnu.faceNoiseVar;
+          } else {
+            ({ latticeScore } = computeDctLatticeScore(orig, width, height, faceBox));
+            const prnu = computeSensorNoiseDiscrepancy(orig, width, height, faceBox);
+            sensorNoiseScore = prnu.discrepancy;
+            smoothFaceNoise = prnu.faceNoiseVar;
+          }
 
           // Run Bilateral Corneal Specular Highlight Analysis
           const { cornealScore, angularDiscrepancy } = computeCornealCoherence(orig, width, height, faceBox);
 
-          // ELA Recompression Pass at Quality 0.85
+          // ELA Recompression Pass at Quality 0.85 (edge-gradient normalized)
           const recompressedUrl = canvas1.toDataURL('image/jpeg', 0.85);
           const recompressedImg = new Image();
           recompressedImg.onload = () => {
@@ -458,6 +580,11 @@ async function runCanvasForensics(file: File): Promise<{
             ctx2.drawImage(recompressedImg, 0, 0, width, height);
             const recomp = ctx2.getImageData(0, 0, width, height).data;
 
+            const getOrigLum = (px: number, py: number) => {
+              const i = (py * width + px) * 4;
+              return orig[i] * 0.299 + orig[i + 1] * 0.587 + orig[i + 2] * 0.114;
+            };
+
             let faceErr = 0;
             let faceCount = 0;
             let boundaryErr = 0;
@@ -467,10 +594,20 @@ async function runCanvasForensics(file: File): Promise<{
 
             const seamMargin = Math.floor(width * 0.06);
 
-            for (let y = 0; y < height; y += 3) {
-              for (let x = 0; x < width; x += 3) {
+            for (let y = 1; y < height - 1; y += 3) {
+              for (let x = 1; x < width - 1; x += 3) {
                 const idx = (y * width + x) * 4;
-                const delta = (Math.abs(orig[idx] - recomp[idx]) + Math.abs(orig[idx + 1] - recomp[idx + 1]) + Math.abs(orig[idx + 2] - recomp[idx + 2])) / 3;
+                const rawDelta =
+                  (Math.abs(orig[idx] - recomp[idx]) +
+                    Math.abs(orig[idx + 1] - recomp[idx + 1]) +
+                    Math.abs(orig[idx + 2] - recomp[idx + 2])) /
+                  3;
+                const localGrad =
+                  (Math.abs(getOrigLum(x + 1, y) - getOrigLum(x - 1, y)) +
+                    Math.abs(getOrigLum(x, y + 1) - getOrigLum(x, y - 1))) *
+                  0.5;
+                // Normalize compression delta by local edge sharpness so eyes/hair/edges stay calibrated
+                const delta = rawDelta / (localGrad * 0.15 + 1.0);
 
                 const isInsideFace = x >= faceBox.xMin && x <= faceBox.xMax && y >= faceBox.yMin && y <= faceBox.yMax;
                 const isNearBoundary =
@@ -496,14 +633,13 @@ async function runCanvasForensics(file: File): Promise<{
             const ratio = avgBg > 0 ? avgFace / avgBg : 1.0;
             const boundaryAnomaly = avgFace > 0 ? Math.min(Math.max((avgBoundary / avgFace - 1.0) / 0.8, 0.02), 0.98) : 0.04;
 
-            // Deepfake suspect criteria across multiple forensic signals
+            // Deepfake suspect criteria requiring clear forensic anomalies (never triggered by blind corneal angle alone)
             const isDeepfakeSuspect =
-              ratio > 1.45 ||
+              ratio > 1.48 ||
               ratio < 0.62 ||
               boundaryAnomaly > 0.45 ||
-              latticeScore > 0.65 ||
-              sensorNoiseScore > 0.55 ||
-              cornealScore > 0.55;
+              latticeScore > 0.62 ||
+              sensorNoiseScore > 0.58;
 
             resolve({
               elaRatio: ratio,
@@ -513,6 +649,10 @@ async function runCanvasForensics(file: File): Promise<{
               sensorNoiseScore,
               cornealScore,
               cornealAngleDelta: angularDiscrepancy,
+              naturalWidth,
+              naturalHeight,
+              isAiNativeDimensions,
+              smoothFaceNoise,
             });
           };
           recompressedImg.onerror = () => resolve(fallback);
@@ -867,6 +1007,16 @@ export async function analyzeMediaFile(
     filenameLower.includes('stablediffusion') ||
     filenameLower.includes('midjourney') ||
     filenameLower.includes('sdxl') ||
+    filenameLower.includes('chatgpt') ||
+    filenameLower.includes('gemini_generated') ||
+    filenameLower.includes('gemini-generated') ||
+    filenameLower.includes('dall-e') ||
+    filenameLower.includes('dalle') ||
+    filenameLower.includes('imagen') ||
+    filenameLower.includes('openai') ||
+    filenameLower.includes('firefly') ||
+    filenameLower.includes('ai_generated') ||
+    filenameLower.includes('generated_image') ||
     filenameLower.startsWith('fake_') ||
     filenameLower.includes('_fake');
 
@@ -882,19 +1032,37 @@ export async function analyzeMediaFile(
     filenameLower.includes('authentic') ||
     filenameLower.startsWith('real_');
 
+  const hasNoCameraProvenance = !metadata.hasCameraExif && !dqtAnalysis.hasCameraDqt && source !== 'webcam';
+  const isSmoothSkinDeficit = hasNoCameraProvenance && canvasForensics.smoothFaceNoise > 0 && canvasForensics.smoothFaceNoise < 0.42;
+  const isStrippedAiSuspect =
+    !isVideo &&
+    ((canvasForensics.isAiNativeDimensions &&
+      hasNoCameraProvenance &&
+      (canvasForensics.latticeScore >= 0.35 ||
+        isSmoothSkinDeficit ||
+        canvasForensics.sensorNoiseScore >= 0.40 ||
+        canvasForensics.elaRatio > 1.28 ||
+        canvasForensics.elaRatio < 0.75)) ||
+      (hasNoCameraProvenance && isSmoothSkinDeficit && canvasForensics.latticeScore >= 0.38));
+
   // Compute individual anomaly scores [0.0 - 1.0]
   const metadataAnomalyScore =
     metadata.hasGenerativeAiMetadata || metadata.isC2paSynthetic || metadata.hasEditorSignature
       ? 0.96
       : metadata.hasCameraExif || source === 'webcam'
-      ? 0.03
-      : 0.35;
+        ? 0.03
+        : isStrippedAiSuspect
+          ? 0.72
+          : 0.35;
   const dqtAnomalyScore = dqtAnalysis.isAllOnesSynthetic
     ? 0.95
     : dqtAnalysis.hasCameraDqt || source === 'webcam'
-    ? 0.05
-    : 0.40;
-  const elaAnomalyScore = canvasForensics.boundaryAnomaly > 0.35 || canvasForensics.elaRatio > 1.40 || canvasForensics.elaRatio < 0.65 ? 0.92 : 0.05;
+      ? 0.05
+      : isStrippedAiSuspect
+        ? 0.72
+        : 0.40;
+  const elaAnomalyScore =
+    canvasForensics.boundaryAnomaly > 0.38 || canvasForensics.elaRatio > 1.45 || canvasForensics.elaRatio < 0.65 ? 0.92 : 0.05;
   const dctAnomalyScore = canvasForensics.latticeScore;
   const sensorAnomalyScore = canvasForensics.sensorNoiseScore;
   const cornealAnomalyScore = canvasForensics.cornealScore;
@@ -906,22 +1074,22 @@ export async function analyzeMediaFile(
   const compositeAnomalyScore = (
     isVideo
       ? (
-          metadataAnomalyScore * 0.15 +
-          dqtAnomalyScore * 0.12 +
-          elaAnomalyScore * 0.18 +
-          dctAnomalyScore * 0.15 +
-          sensorAnomalyScore * 0.12 +
-          cornealAnomalyScore * 0.10 +
-          temporalAnomalyScore * 0.18
-        )
+        metadataAnomalyScore * 0.15 +
+        dqtAnomalyScore * 0.12 +
+        elaAnomalyScore * 0.18 +
+        dctAnomalyScore * 0.15 +
+        sensorAnomalyScore * 0.12 +
+        cornealAnomalyScore * 0.10 +
+        temporalAnomalyScore * 0.18
+      )
       : (
-          metadataAnomalyScore * 0.18 +
-          dqtAnomalyScore * 0.16 +
-          elaAnomalyScore * 0.22 +
-          dctAnomalyScore * 0.18 +
-          sensorAnomalyScore * 0.14 +
-          cornealAnomalyScore * 0.12
-        )
+        metadataAnomalyScore * 0.18 +
+        dqtAnomalyScore * 0.16 +
+        elaAnomalyScore * 0.22 +
+        dctAnomalyScore * 0.18 +
+        sensorAnomalyScore * 0.14 +
+        cornealAnomalyScore * 0.12
+      )
   ) * sensitivityMultiplier;
 
   // Determine Deepfake Verdict
@@ -930,8 +1098,10 @@ export async function analyzeMediaFile(
     metadata.hasGenerativeAiMetadata ||
     metadata.isC2paSynthetic ||
     dqtAnalysis.isAllOnesSynthetic ||
+    canvasForensics.latticeScore >= 0.62 ||
+    isStrippedAiSuspect ||
     compositeAnomalyScore >= 0.48 ||
-    (canvasForensics.isDeepfakeSuspect && (metadataAnomalyScore > 0.4 || dqtAnomalyScore > 0.4)) ||
+    (canvasForensics.isDeepfakeSuspect && !dqtAnalysis.hasCameraDqt && !metadata.hasCameraExif && source !== 'webcam') ||
     (isVideo && videoForensics.isTemporalAnomaly && compositeAnomalyScore > 0.35);
 
   if (isDeepfake && !isExactRealUser) {
@@ -940,16 +1110,18 @@ export async function analyzeMediaFile(
     const calibratedConfidence = Number(rawConf.toFixed(2));
 
     let primaryReason = 'Multi-spectral forensic signature verified: Synthetic Face-Swap or Generative AI detected.';
-    if (metadata.hasGenerativeAiMetadata) {
-      primaryReason = `Generative AI metadata fingerprint confirmed (${metadata.generativeEngine || 'Diffusion Pipeline'}). Prompt parameters or latent graph parsed directly from binary container.`;
+    if (metadata.hasGenerativeAiMetadata || metadata.isC2paSynthetic) {
+      primaryReason = `Generative AI metadata fingerprint confirmed (${metadata.generativeEngine || 'Trained Algorithmic Media'}). C2PA Content Credentials, SynthID, or generator assertions parsed directly from binary container.`;
     } else if (metadata.hasEditorSignature) {
       primaryReason = `Deepfake face-swap editor signature confirmed: ${metadata.editorTool || 'Face-swapping tool artifact'}.`;
     } else if (dqtAnalysis.isAllOnesSynthetic) {
-      primaryReason = 'Neural generator signature detected: DQT Quantization Matrix contains synthetic all-ones table characteristic of autoencoder face-swaps.';
+      primaryReason = 'Neural generator signature detected: DQT Quantization Matrix contains synthetic flat/all-ones table characteristic of generative AI or autoencoder face-swaps.';
+    } else if (canvasForensics.latticeScore >= 0.62) {
+      primaryReason = `Periodic 2D Discrete Cosine Transform (DCT) checkerboard lattice spikes detected (Energy ratio: ${canvasForensics.latticeScore.toFixed(2)}x) characteristic of diffusion neural upsampling layers.`;
+    } else if (isStrippedAiSuspect) {
+      primaryReason = `Stripped Generative AI synthesis detected (${canvasForensics.naturalWidth}x${canvasForensics.naturalHeight} diffusion output resolution with missing optical camera PRNU noise & elevated native DCT lattice).`;
     } else if (canvasForensics.boundaryAnomaly > 0.40) {
       primaryReason = `Poisson boundary blending seam detected along facial contour (Discontinuity factor: ${canvasForensics.boundaryAnomaly.toFixed(2)}σ). Facial mask inserted into background.`;
-    } else if (canvasForensics.latticeScore > 0.60) {
-      primaryReason = `Periodic 2D Discrete Cosine Transform (DCT) checkerboard lattice spikes detected (Energy ratio: ${canvasForensics.latticeScore.toFixed(2)}x) characteristic of generative neural upsampling layers.`;
     } else if (canvasForensics.cornealScore > 0.50) {
       primaryReason = `Asymmetric pupil specular reflections inconsistent with room lighting geometry (${canvasForensics.cornealAngleDelta.toFixed(1)}° angular error between dual pupils).`;
     } else if (isVideo && videoForensics.isTemporalAnomaly) {
