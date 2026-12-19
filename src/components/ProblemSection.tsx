@@ -10,7 +10,7 @@ export const ProblemSection: React.FC = () => {
     <section id="problem" className="py-12 md:py-16 relative overflow-hidden bg-slate-50/60 dark:bg-slate-950 border-b border-slate-200/80 dark:border-slate-800/80 transition-colors duration-300">
       {/* Background subtle cyber grid */}
       <div className="absolute inset-0 cyber-grid opacity-30 dark:opacity-10 pointer-events-none" />
-      <div className="absolute -top-32 right-1/3 w-80 h-80 bg-blue-100/40 dark:bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="ambient-glow-blue absolute -top-32 right-1/3 w-[28rem] h-[28rem] rounded-full pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         {/* Section Header */}

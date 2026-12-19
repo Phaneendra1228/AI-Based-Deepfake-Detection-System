@@ -45,7 +45,7 @@ export const FaceMeshHUD: React.FC<FaceMeshHUDProps> = ({ isManipulated = false,
       ref={containerRef}
       className={`relative w-full aspect-square max-w-[480px] mx-auto rounded-2xl bg-white/95 border ${
         isManipulated ? 'border-rose-300 shadow-rose-500/10' : 'border-blue-200 shadow-blue-500/10'
-      } p-4 backdrop-blur-xl shadow-xl transition-all duration-700 overflow-hidden select-none`}
+      } p-4 shadow-xl transition-all duration-500 overflow-hidden select-none`}
     >
       {/* Background Clean Grid */}
       <div className="absolute inset-0 cyber-grid opacity-30 pointer-events-none" />

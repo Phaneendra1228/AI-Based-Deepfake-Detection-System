@@ -1,7 +1,6 @@
 @import "tailwindcss/base";
 @import "tailwindcss/components";
 @import "tailwindcss/utilities";
-@import "lenis/dist/lenis.css";
 
 :root {
   color-scheme: light;
@@ -14,11 +13,6 @@ html {
   -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-}
-
-/* Prevent native smooth-scroll from double-easing Lenis RAF scroll */
-html.lenis {
-  scroll-behavior: auto !important;
 }
 
 body {
@@ -52,6 +46,20 @@ html.dark body {
 .cyber-dots {
   background-image: radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px);
   background-size: 24px 24px;
+}
+
+/* Zero-filter ambient glows (no blur-3xl rasterization lag) */
+.ambient-glow-blue {
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.12) 0%, transparent 70%);
+}
+html.dark .ambient-glow-blue {
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.16) 0%, transparent 70%);
+}
+.ambient-glow-indigo {
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.12) 0%, transparent 70%);
+}
+html.dark .ambient-glow-indigo {
+  background: radial-gradient(circle, rgba(79, 70, 229, 0.15) 0%, transparent 70%);
 }
 
 /* Custom Grid for Dark Theme */
@@ -114,67 +122,58 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   scroll-behavior: smooth;
 }
 
-/* Premium Glassmorphism */
+/* Crisp Surface Cards (no heavy backdrop-blur during scroll) */
 .glass-panel {
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(226, 232, 240, 0.85);
-  box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.04), 0 4px 6px -2px rgba(15, 23, 42, 0.02);
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.04), 0 4px 6px -2px rgba(15, 23, 42, 0.02);
 }
 
 html.dark .glass-panel {
-  background: rgba(15, 23, 42, 0.82);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(30, 41, 59, 0.9);
-  box-shadow: 0 15px 35px -5px rgba(0, 0, 0, 0.5), 0 0 15px 0 rgba(2, 132, 199, 0.05);
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(30, 41, 59, 0.95);
+  box-shadow: 0 12px 28px -5px rgba(0, 0, 0, 0.45), 0 0 12px 0 rgba(2, 132, 199, 0.05);
 }
 
 .glass-panel-hover {
-  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-              border-color 0.28s ease,
-              box-shadow 0.38s cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.2s ease,
+              box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .glass-panel-hover:hover {
   border-color: rgba(2, 132, 199, 0.4);
-  box-shadow: 0 20px 35px -5px rgba(2, 132, 199, 0.12), 0 8px 10px -4px rgba(15, 23, 42, 0.04);
-  transform: translate3d(0, -3px, 0);
+  box-shadow: 0 16px 28px -6px rgba(2, 132, 199, 0.12), 0 6px 10px -4px rgba(15, 23, 42, 0.04);
+  transform: translate3d(0, -2px, 0);
 }
 
 html.dark .glass-panel-hover:hover {
   border-color: rgba(56, 189, 248, 0.45);
-  box-shadow: 0 20px 35px -5px rgba(56, 189, 248, 0.15), 0 0 25px rgba(2, 132, 199, 0.1);
+  box-shadow: 0 16px 28px -6px rgba(56, 189, 248, 0.15), 0 0 20px rgba(2, 132, 199, 0.1);
 }
 
 .glass-panel-danger {
-  background: rgba(255, 241, 242, 0.95);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: rgba(255, 241, 242, 0.97);
   border: 1px solid rgba(254, 205, 211, 0.9);
-  box-shadow: 0 10px 30px -5px rgba(225, 29, 72, 0.08);
+  box-shadow: 0 10px 24px -5px rgba(225, 29, 72, 0.08);
 }
 
 html.dark .glass-panel-danger {
-  background: rgba(69, 10, 10, 0.4);
+  background: rgba(69, 10, 10, 0.55);
   border-color: rgba(244, 63, 94, 0.4);
-  box-shadow: 0 10px 30px -5px rgba(225, 29, 72, 0.25);
+  box-shadow: 0 10px 24px -5px rgba(225, 29, 72, 0.25);
 }
 
 .glass-panel-success {
-  background: rgba(236, 253, 245, 0.95);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: rgba(236, 253, 245, 0.97);
   border: 1px solid rgba(167, 243, 208, 0.9);
-  box-shadow: 0 10px 30px -5px rgba(5, 150, 105, 0.08);
+  box-shadow: 0 10px 24px -5px rgba(5, 150, 105, 0.08);
 }
 
 html.dark .glass-panel-success {
-  background: rgba(6, 78, 59, 0.35);
+  background: rgba(6, 78, 59, 0.5);
   border-color: rgba(16, 185, 129, 0.4);
-  box-shadow: 0 10px 30px -5px rgba(16, 185, 129, 0.25);
+  box-shadow: 0 10px 24px -5px rgba(16, 185, 129, 0.25);
 }
 
 /* Text glow utilities */
@@ -275,33 +274,34 @@ html.dark .text-glow-crimson {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Biometric Laser Sweep Animation */
+/* GPU-Composited Biometric Laser Sweep Animation (zero layout reflow) */
 @keyframes laserSweepVertical {
   0% {
-    top: 0%;
+    transform: translate3d(0, 0, 0);
     opacity: 0.7;
   }
   50% {
-    top: 96%;
+    transform: translate3d(0, 320px, 0);
     opacity: 1;
   }
   100% {
-    top: 0%;
+    transform: translate3d(0, 0, 0);
     opacity: 0.7;
   }
 }
 
 .animate-laser-sweep {
-  animation: laserSweepVertical 2.2s ease-in-out infinite;
+  animation: laserSweepVertical 2.4s ease-in-out infinite;
+  will-change: transform;
 }
 
 @keyframes scanlineDrift {
-  0% { background-position: 0 0; }
-  100% { background-position: 0 100%; }
+  0% { transform: translate3d(0, -10%, 0); }
+  100% { transform: translate3d(0, 10%, 0); }
 }
 
 .animate-scanline-drift {
-  animation: scanlineDrift 10s linear infinite;
+  animation: scanlineDrift 8s linear infinite alternate;
 }
 
 /* Continuous Looping Marquee for Mobile & Desktop Telemetry Ticker */

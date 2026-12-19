@@ -9,8 +9,8 @@ interface ScrollRevealProps {
 }
 
 /**
- * GPU-composited viewport reveal wrapper using IntersectionObserver.
- * Animates opacity + translate3d/scale with zero layout reflow.
+ * Lightweight GPU-composited section reveal using IntersectionObserver.
+ * Uses small 12px translate3d & fast 320ms easing so fast scrolling never feels sluggish.
  */
 export const ScrollReveal: React.FC<ScrollRevealProps> = ({
   children,
@@ -37,7 +37,7 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
           }
         }
       },
-      { threshold: 0.06, rootMargin: '0px 0px -36px 0px' }
+      { threshold: 0.01, rootMargin: '0px 0px 100px 0px' }
     );
 
     observer.observe(el);
@@ -46,9 +46,9 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
 
   const hiddenTransform =
     direction === 'up'
-      ? 'translate3d(0, 26px, 0)'
+      ? 'translate3d(0, 12px, 0)'
       : direction === 'scale'
-      ? 'translate3d(0, 14px, 0) scale(0.975)'
+      ? 'translate3d(0, 8px, 0) scale(0.985)'
       : 'translate3d(0, 0, 0)';
 
   return (
@@ -58,8 +58,8 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
       style={{
         opacity: isVisible ? 1 : 0,
         transform: isVisible ? 'translate3d(0, 0, 0) scale(1)' : hiddenTransform,
-        transition: `opacity 0.68s cubic-bezier(0.22, 1, 0.36, 1) ${delayMs}ms, transform 0.68s cubic-bezier(0.22, 1, 0.36, 1) ${delayMs}ms`,
-        willChange: isVisible ? 'auto' : 'opacity, transform',
+        transition: `opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1) ${Math.min(delayMs, 60)}ms, transform 0.34s cubic-bezier(0.22, 1, 0.36, 1) ${Math.min(delayMs, 60)}ms`,
+        contain: 'layout style',
       }}
     >
       {children}

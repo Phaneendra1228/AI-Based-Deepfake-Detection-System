@@ -138,7 +138,7 @@ export const LiveThreatRadar: React.FC = () => {
     <section className="py-12 md:py-16 bg-white dark:bg-slate-950 relative overflow-hidden border-b border-slate-200/80 dark:border-slate-800/80 transition-colors duration-300">
       {/* Background Ambience */}
       <div className="absolute inset-0 cyber-grid opacity-20 dark:opacity-10 pointer-events-none" />
-      <div className="absolute top-10 left-1/3 w-80 h-80 bg-blue-100/30 dark:bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="ambient-glow-blue absolute top-10 left-1/3 w-[28rem] h-[28rem] rounded-full pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         

@@ -38,9 +38,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
   return (
     <section id="hero" className="relative pt-8 pb-16 md:pt-14 md:pb-24 overflow-hidden bg-white dark:bg-slate-950 transition-colors duration-300">
-      {/* Background ambient lighting blobs */}
-      <div className="absolute top-1/4 left-1/4 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-blue-100/40 dark:bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute top-1/3 right-1/4 w-96 h-96 bg-indigo-100/35 dark:bg-indigo-600/10 rounded-full blur-3xl pointer-events-none" />
+      {/* Background ambient lighting blobs (pure CSS radial, zero blur lag) */}
+      <div className="ambient-glow-blue absolute top-1/4 left-1/4 -translate-x-1/2 -translate-y-1/2 w-[32rem] h-[32rem] rounded-full pointer-events-none" />
+      <div className="ambient-glow-indigo absolute top-1/3 right-1/4 w-[32rem] h-[32rem] rounded-full pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
@@ -185,7 +185,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                     isManipulatedState
                       ? 'border-rose-400 dark:border-rose-600 shadow-rose-500/20'
                       : 'border-cyan-400 dark:border-cyan-500 shadow-cyan-500/20'
-                  } p-2.5 backdrop-blur-xl shadow-2xl transition-all duration-500 overflow-hidden select-none group`}
+                  } p-2.5 shadow-2xl transition-all duration-300 overflow-hidden select-none group`}
                 >
                   {/* Photo Layer */}
                   <div className="relative w-full h-full rounded-xl overflow-hidden bg-slate-950">

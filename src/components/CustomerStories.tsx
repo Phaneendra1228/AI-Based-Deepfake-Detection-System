@@ -99,7 +99,7 @@ export const CustomerStories: React.FC<CustomerStoriesProps> = ({ onTestInScanne
   return (
     <section id="case-studies" className="py-12 md:py-16 relative overflow-hidden bg-white dark:bg-slate-950 border-b border-slate-200/80 dark:border-slate-800/80 transition-colors duration-300">
       {/* Subtle ambient lighting */}
-      <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-96 h-96 bg-blue-50/50 dark:bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="ambient-glow-blue absolute top-1/2 left-1/4 -translate-y-1/2 w-[30rem] h-[30rem] rounded-full pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         

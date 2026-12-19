@@ -28,7 +28,7 @@ export const TrustSecurity: React.FC = () => {
   return (
     <section id="security" className="py-24 relative overflow-hidden bg-white dark:bg-slate-950 border-b border-slate-200/80 dark:border-slate-800">
       {/* Background glowing shield radial effect */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl h-96 bg-blue-100/30 dark:bg-blue-950/20 rounded-full blur-3xl pointer-events-none" />
+      <div className="ambient-glow-blue absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl h-96 rounded-full pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         

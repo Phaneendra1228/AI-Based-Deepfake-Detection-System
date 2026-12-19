@@ -1,53 +1,32 @@
-import Lenis from 'lenis';
-
-let lenisInstance: Lenis | null = null;
-
 export function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || !window.matchMedia) return false;
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 /**
- * Initializes global silky inertial wheel & touch scrolling using Lenis.
+ * Native hardware-composited scrolling is active on all wheel & touch input
+ * for 1:1 zero-latency response without JavaScript scroll hijacking.
  */
-export function initSmoothScroll(): Lenis | null {
-  if (typeof window === 'undefined' || prefersReducedMotion()) return null;
-  if (lenisInstance) return lenisInstance;
-
-  lenisInstance = new Lenis({
-    lerp: 0.085,
-    smoothWheel: true,
-    wheelMultiplier: 0.95,
-    touchMultiplier: 1.4,
-    autoRaf: true,
-    allowNestedScroll: 'smooth',
-  });
-
-  return lenisInstance;
+export function initSmoothScroll(): null {
+  return null;
 }
 
 export function destroySmoothScroll(): void {
-  if (lenisInstance) {
-    lenisInstance.destroy();
-    lenisInstance = null;
-  }
+  // No-op when using native compositor scrolling
 }
 
 export function resizeSmoothScroll(): void {
-  lenisInstance?.resize();
+  // No-op when using native compositor scrolling
 }
 
 /**
- * Programmatic smooth scroll to top using Lenis when active, with native fallback.
+ * Smooth programmatic scroll to top using native compositor smooth-scrolling.
  */
 export function scrollToTop(immediate = false): void {
   if (typeof window === 'undefined') return;
-  if (lenisInstance) {
-    lenisInstance.scrollTo(0, {
-      immediate,
-      duration: immediate ? 0 : 0.75,
-    });
-  } else {
-    window.scrollTo({ top: 0, left: 0, behavior: immediate ? 'instant' : 'smooth' });
-  }
+  window.scrollTo({
+    top: 0,
+    left: 0,
+    behavior: immediate || prefersReducedMotion() ? 'instant' : 'smooth',
+  });
 }

@@ -22,8 +22,8 @@ export const TechSection: React.FC = () => {
   return (
     <section id="technology" className="py-12 md:py-16 relative overflow-hidden bg-white dark:bg-slate-950 border-b border-slate-200/80 dark:border-slate-800/80 transition-colors duration-300">
       {/* Ambient background gradients */}
-      <div className="absolute top-1/2 right-10 w-96 h-96 bg-blue-100/30 dark:bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-10 left-10 w-96 h-96 bg-indigo-100/20 dark:bg-indigo-600/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="ambient-glow-blue absolute top-1/2 right-10 w-[30rem] h-[30rem] rounded-full pointer-events-none" />
+      <div className="ambient-glow-indigo absolute bottom-10 left-10 w-[30rem] h-[30rem] rounded-full pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         {/* Section Header */}

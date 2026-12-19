@@ -19,7 +19,7 @@ export const HowItWorks: React.FC = () => {
   return (
     <section id="how-it-works" className="py-12 md:py-16 relative overflow-hidden bg-white dark:bg-slate-950 border-b border-slate-200/80 dark:border-slate-800/80 transition-colors duration-300">
       {/* Glow */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-4xl h-72 bg-blue-100/30 dark:bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="ambient-glow-blue absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-4xl h-72 rounded-full pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         {/* Header */}
@@ -99,7 +99,7 @@ export const HowItWorks: React.FC = () => {
         </div>
 
         {/* Active Stage Detailed Breakdown Panel */}
-        <div className="bg-slate-50/70 dark:bg-slate-900 rounded-2xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-md backdrop-blur-xl">
+        <div className="bg-slate-50/90 dark:bg-slate-900 rounded-2xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-md">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-8">
               <div className="flex items-center gap-3 mb-3">

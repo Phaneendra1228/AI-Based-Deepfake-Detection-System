@@ -596,7 +596,7 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
   return (
     <section id="scanner" className="py-12 md:py-16 relative overflow-hidden bg-white dark:bg-slate-950 border-b border-slate-200/80 dark:border-slate-800/80 transition-colors duration-300 scroll-mt-20">
       {/* Background ambient lighting */}
-      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 w-full max-w-5xl h-80 bg-blue-100/30 dark:bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="ambient-glow-blue absolute top-1/3 left-1/2 -translate-x-1/2 w-full max-w-5xl h-80 rounded-full pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         {/* Section Header */}
@@ -1033,9 +1033,9 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
 
                 {/* Visual Stamp when SCAN FINISHED */}
                 {!isScanning && hasScanned && !isWebcamActive && (
-                  <div className="absolute inset-0 flex items-center justify-center p-4 pointer-events-none bg-slate-950/25 backdrop-blur-[2px] z-20">
+                  <div className="absolute inset-0 flex items-center justify-center p-4 pointer-events-none bg-slate-950/35 z-20">
                     <div
-                      className={`px-5 py-3 rounded-2xl border-2 flex items-center gap-3 shadow-2xl backdrop-blur-xl ${
+                      className={`px-5 py-3 rounded-2xl border-2 flex items-center gap-3 shadow-2xl ${
                         isManipulated
                           ? 'bg-rose-900/90 border-rose-400 text-white'
                           : 'bg-emerald-900/90 border-emerald-400 text-white'

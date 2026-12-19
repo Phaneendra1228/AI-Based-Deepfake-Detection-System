@@ -19,7 +19,7 @@ export const FloatingCard: React.FC<FloatingCardProps> = ({ isManipulated, onTog
 
   return (
     <div
-      className={`bg-white/95 dark:bg-slate-900/95 rounded-2xl p-5 border transition-all duration-500 shadow-xl backdrop-blur-xl ${
+      className={`bg-white/95 dark:bg-slate-900/95 rounded-2xl p-5 border transition-all duration-300 shadow-xl ${
         isManipulated
           ? 'border-rose-300 dark:border-rose-800/80 shadow-rose-500/10'
           : 'border-blue-200 dark:border-blue-900/60 shadow-blue-500/10'
