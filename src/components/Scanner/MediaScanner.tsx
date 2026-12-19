@@ -1179,86 +1179,99 @@ export const MediaScanner: React.FC<MediaScannerProps> = ({
               )}
 
               {/* High-Impact Primary Action Buttons */}
-              <div className="flex flex-col sm:flex-row gap-3">
-                {isWebcamActive ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={captureWebcamFrameAndScan}
-                      className="flex-1 py-4 px-6 rounded-2xl font-bold font-mono text-sm sm:text-base flex items-center justify-center gap-3 transition-all min-h-[52px] bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white shadow-lg shadow-emerald-600/25 hover:shadow-emerald-600/40 cursor-pointer"
-                    >
-                      <Aperture className="w-5 h-5 text-emerald-100" />
-                      <span>Capture & Deep Forensic Audit</span>
-                      <ArrowRight className="w-5 h-5" />
-                    </button>
+              {isWebcamActive ? (
+                <div className="flex flex-col gap-2.5">
+                  <button
+                    type="button"
+                    onClick={captureWebcamFrameAndScan}
+                    className="w-full py-3.5 px-5 rounded-xl font-bold font-mono text-sm sm:text-base flex items-center justify-center gap-2.5 transition-all bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white shadow-lg shadow-emerald-600/25 hover:shadow-emerald-600/40 cursor-pointer"
+                  >
+                    <Aperture className="w-5 h-5 text-emerald-100 shrink-0" />
+                    <span>Capture & Deep Forensic Audit</span>
+                    <ArrowRight className="w-4 h-4 shrink-0" />
+                  </button>
 
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <button
                       type="button"
                       onClick={switchWebcamCamera}
                       disabled={isWebcamStarting}
-                      className="py-4 px-5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold font-mono text-xs sm:text-sm flex items-center justify-center gap-2 border border-slate-600/60 shadow-md transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+                      className="w-full py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold font-mono text-xs sm:text-sm flex items-center justify-center gap-2 border border-slate-600/60 shadow-sm transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
                       title="Switch between Front and Back camera"
                     >
-                      <RefreshCw className={`w-4 h-4 text-cyan-400 ${isWebcamStarting ? 'animate-spin' : ''}`} />
-                      <span>{webcamFacingMode === 'user' ? 'Switch to Back Camera' : 'Switch to Front Camera'}</span>
+                      <RefreshCw className={`w-4 h-4 text-cyan-400 shrink-0 ${isWebcamStarting ? 'animate-spin' : ''}`} />
+                      <span>{webcamFacingMode === 'user' ? 'Back Camera' : 'Front Camera'}</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={stopWebcam}
-                      className="py-4 px-5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold font-mono text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md shadow-rose-600/20 transition-colors shrink-0 cursor-pointer"
+                      className="w-full py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold font-mono text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm shadow-rose-600/20 transition-colors whitespace-nowrap cursor-pointer"
                     >
-                      <VideoOff className="w-4 h-4" />
+                      <VideoOff className="w-4 h-4 shrink-0" />
                       <span>Stop Camera</span>
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      disabled={isScanning}
-                      onClick={() => runSimulation(selectedSample)}
-                      className={`flex-1 py-4 px-6 rounded-2xl font-bold font-mono text-sm sm:text-base flex items-center justify-center gap-3 transition-all min-h-[52px] ${
-                        isScanning
-                          ? 'bg-blue-50 border-2 border-blue-500 text-blue-800 shadow-md cursor-not-allowed'
-                          : 'bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white shadow-lg shadow-blue-600/25 hover:shadow-blue-600/40 cursor-pointer'
-                      }`}
-                    >
-                      {isScanning ? (
-                        <>
-                          <div className="w-5 h-5 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
-                          <span>Analyzing Image... Stage {activeStageIndex + 1} of 5 ({scanProgress}%)</span>
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles className="w-5 h-5 text-blue-200" />
-                          <span>{hasScanned ? 'Re-Analyze Image with AI Forensics' : 'Analyze Image with AI Forensics'}</span>
-                          <ArrowRight className="w-5 h-5" />
-                        </>
-                      )}
                     </button>
 
                     <button
                       type="button"
+                      disabled={isScanning}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="w-full py-3 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold font-mono text-xs sm:text-sm flex items-center justify-center gap-2 border border-slate-200 dark:border-slate-700 transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      <UploadCloud className="w-4 h-4 text-blue-600 dark:text-cyan-400 shrink-0" />
+                      <span>Upload File</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2.5">
+                  <button
+                    disabled={isScanning}
+                    onClick={() => runSimulation(selectedSample)}
+                    className={`flex-1 min-w-[220px] py-3.5 px-5 rounded-xl font-bold font-mono text-sm sm:text-base flex items-center justify-center gap-2.5 transition-all ${
+                      isScanning
+                        ? 'bg-blue-50 border-2 border-blue-500 text-blue-800 shadow-md cursor-not-allowed'
+                        : 'bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white shadow-lg shadow-blue-600/25 hover:shadow-blue-600/40 cursor-pointer'
+                    }`}
+                  >
+                    {isScanning ? (
+                      <>
+                        <div className="w-5 h-5 rounded-full border-2 border-blue-600 border-t-transparent animate-spin shrink-0" />
+                        <span>Analyzing Image... Stage {activeStageIndex + 1} of 5 ({scanProgress}%)</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-5 h-5 text-blue-200 shrink-0" />
+                        <span>{hasScanned ? 'Re-Analyze Image with AI Forensics' : 'Analyze Image with AI Forensics'}</span>
+                        <ArrowRight className="w-4 h-4 shrink-0" />
+                      </>
+                    )}
+                  </button>
+
+                  <div className="grid grid-cols-2 sm:flex gap-2.5 shrink-0">
+                    <button
+                      type="button"
                       disabled={isScanning || isWebcamStarting}
                       onClick={() => startWebcam()}
-                      className="py-4 px-5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 text-emerald-800 dark:text-emerald-300 font-bold font-mono text-xs sm:text-sm flex items-center justify-center gap-2 border border-emerald-300 dark:border-emerald-700/70 transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+                      className="py-3.5 px-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 text-emerald-800 dark:text-emerald-300 font-bold font-mono text-xs sm:text-sm flex items-center justify-center gap-2 border border-emerald-300 dark:border-emerald-700/70 transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
                       title="Open live web camera for real-time deepfake detection and snapshot audit"
                     >
-                      <Camera className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                      <span>{isWebcamStarting ? 'Starting Camera...' : 'Live Web Camera'}</span>
+                      <Camera className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>{isWebcamStarting ? 'Starting...' : 'Live Web Camera'}</span>
                     </button>
-                  </>
-                )}
 
-                <button
-                  disabled={isScanning}
-                  onClick={() => fileInputRef.current?.click()}
-                  className="py-4 px-5 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold font-mono text-xs sm:text-sm flex items-center justify-center gap-2 border border-slate-200 dark:border-slate-700 transition-colors shrink-0 cursor-pointer"
-                >
-                  <UploadCloud className="w-4 h-4 text-blue-600 dark:text-cyan-400" />
-                  <span>Upload File</span>
-                </button>
-              </div>
+                    <button
+                      type="button"
+                      disabled={isScanning}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="py-3.5 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold font-mono text-xs sm:text-sm flex items-center justify-center gap-2 border border-slate-200 dark:border-slate-700 transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      <UploadCloud className="w-4 h-4 text-blue-600 dark:text-cyan-400 shrink-0" />
+                      <span>Upload File</span>
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Drag & Drop File Ingestion Area */}
               <div
